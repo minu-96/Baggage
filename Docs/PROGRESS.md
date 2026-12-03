@@ -2,4 +2,12 @@
 
 ## Phase 0
 
-Unity 6000.6.0f1과 해당 Android Build Support, SDK, NDK, OpenJDK 설치를 확인했다. Unity MCP의 프로젝트 경로와 콘솔 접근을 확인했다. 사용 중인 패키지와 Android XR 설정은 환경 검증 명령으로 확인한다.
+- Unity 6000.6.0f1과 Android Build Support, SDK, NDK, OpenJDK 설치를 확인했다. URP 17.6.0, Input System 1.20.0, XR Core Utils 2.6.0, XRI 3.6.0, XR Management 4.7.0, OpenXR 1.18.0, Meta OpenXR 2.6.1, Test Framework 1.8.0이 해결된 상태다.
+- 프로젝트에 연결된 Unity MCP로 실행 환경을 확인했다. 이후 Unity 배치로 Android 환경 검증을 실행해 종료 코드 0을 확인했다. 시스템 Git이 Xcode 라이선스에 막혀 GitHub Desktop에 포함된 Git을 사용했다.
+- 로컬 환경 체크포인트 `5e1e8d9`. GDD 원본의 SHA-256은 작업 전후 `53957ff31f59a6c0b5e6bb11766ab3591a2c98674b9e5067f93fe8099c8609a5`이다.
+
+## Phase 1
+
+- `BeamLab.unity`와 임시 가방 프리팹 2개를 생성했다. 한 손·양손 빔, 프레임률 독립 추종, 점유, 해제·유예, 재파지, 무거운 짐의 던지기 차단과 가벼운 짐의 물리 초기 속도를 구현했다. 랩에서 세 가방을 낙하시켜 투입 상자에 옮겨볼 수 있다.
+- 생성 재실행 후 생성 폴더 파일 22개의 SHA-256이 동일했다. Unity Test Framework에서 EditMode 13개, PlayMode 6개가 통과했다.
+- 오른손 B로 세 가방의 배치와 상호작용 상태를 초기화한다. 코어 로더 기능과 R1~R3는 Phase 2부터 구현한다.

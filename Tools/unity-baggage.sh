@@ -1,0 +1,31 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+project="$(cd "$(dirname "$0")/.." && pwd)"
+version="$(awk '/^m_EditorVersion:/ {print $2; exit}' "$project/ProjectSettings/ProjectVersion.txt")"
+unity="${BAGGAGE_UNITY:-/Applications/Unity/Hub/Editor/$version/Unity.app/Contents/MacOS/Unity}"
+logs="$project/Logs/Baggage"
+mkdir -p "$logs"
+common=(-batchmode -projectPath "$project")
+
+case "${1:-}" in
+    validate)
+        "$unity" "${common[@]}" -nographics -quit -executeMethod Baggage.Editor.QuestEnvironment.Validate -logFile "$logs/validate.log"
+        ;;
+    generate)
+        "$unity" "${common[@]}" -nographics -quit -executeMethod Baggage.Editor.BeamLabBuilder.Generate -logFile "$logs/generate.log"
+        ;;
+    test)
+        for mode in EditMode PlayMode; do
+            "$unity" "${common[@]}" -nographics -runTests -testPlatform "$mode" -testFilter 'Baggage.Tests' \
+                -testResults "$logs/$mode.xml" -logFile "$logs/$mode.log"
+        done
+        ;;
+    apk)
+        "$unity" "${common[@]}" -nographics -quit -buildTarget Android -executeMethod Baggage.Editor.BeamLabBuilder.BuildQuest -logFile "$logs/apk.log"
+        ;;
+    *)
+        echo "Usage: $0 {validate|generate|test|apk}" >&2
+        exit 2
+        ;;
+esac

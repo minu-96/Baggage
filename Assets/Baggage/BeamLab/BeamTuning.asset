@@ -1,0 +1,33 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: b4b4f59e95abb4b8ebc24f254dea763e, type: 3}
+  m_Name: BeamTuning
+  m_EditorClassIdentifier: Baggage.Runtime::Baggage.BeamTuning
+  <LightMass>k__BackingField: 10
+  <HeavyMass>k__BackingField: 23
+  <LightTau>k__BackingField: 0.05
+  <HeavyTau>k__BackingField: 0.45
+  <SpacingGain>k__BackingField: 1
+  <TogetherWindow>k__BackingField: 0.15
+  <RegripGrace>k__BackingField: 0.5
+  <RangeMultiplier>k__BackingField: 1.2
+  <DefaultArmLength>k__BackingField: 0.65
+  <ShoulderWidth>k__BackingField: 0.36
+  <MinimumArmLength>k__BackingField: 0.35
+  <MaximumArmLength>k__BackingField: 0.95
+  <ThrowSampleSeconds>k__BackingField: 0.09
+  <ThrowThreshold>k__BackingField: 1.25
+  <ThrowSpeedLimit>k__BackingField: 8
+  <WarningAmplitude>k__BackingField: 0.55
+  <WarningSeconds>k__BackingField: 0.12
+  <HoldAmplitude>k__BackingField: 0.12
+  <HoldPulseInterval>k__BackingField: 0.2

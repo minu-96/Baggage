@@ -1,0 +1,5 @@
+{
+    "name": "Baggage.Tests.PlayMode",
+    "references": ["Baggage.Runtime"],
+    "optionalUnityReferences": ["TestAssemblies"]
+}

@@ -1,0 +1,6 @@
+{
+    "name": "Baggage.Tests.EditMode",
+    "references": ["Baggage.Runtime"],
+    "includePlatforms": ["Editor"],
+    "optionalUnityReferences": ["TestAssemblies"]
+}

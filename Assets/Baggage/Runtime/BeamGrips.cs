@@ -1,0 +1,274 @@
+using System;
+using UnityEngine;
+
+namespace Baggage
+{
+    public readonly struct BeamSample
+    {
+        public readonly Pose Aim;
+        public readonly BaggageItem Item;
+        public readonly Vector3 Hit;
+        public readonly bool Tracked;
+        public readonly bool Held;
+        public readonly bool Pressed;
+        public readonly bool Released;
+        public readonly Vector3 Velocity;
+
+        public BeamSample(Pose aim, BaggageItem item, Vector3 hit, bool tracked, bool held, bool pressed,
+            bool released, Vector3 velocity)
+        {
+            Aim = aim;
+            Item = item;
+            Hit = hit;
+            Tracked = tracked;
+            Held = held;
+            Pressed = pressed;
+            Released = released;
+            Velocity = velocity;
+        }
+    }
+
+    public enum BeamReleaseKind { Placement, Throw, Drop }
+    public readonly struct BeamRelease
+    {
+        public readonly BaggageItem Item;
+        public readonly BeamReleaseKind Kind;
+        public readonly Pose Pose;
+        public readonly Vector3 Velocity;
+        public readonly double Time;
+
+        public BeamRelease(BaggageItem item, BeamReleaseKind kind, Pose pose, Vector3 velocity, double time)
+        {
+            Item = item;
+            Kind = kind;
+            Pose = pose;
+            Velocity = velocity;
+            Time = time;
+        }
+    }
+
+    public sealed class BeamGrips
+    {
+        private struct LightGrip
+        {
+            public BaggageItem Item;
+            public Vector3 Offset;
+            public Quaternion Rotation;
+        }
+
+        private readonly BeamTuning tuning;
+        private readonly BeamSample[] hands = new BeamSample[2];
+        private readonly LightGrip[] light = new LightGrip[2];
+        private BaggageItem heavy;
+        private HeavyRelease heavyRelease;
+        private Pose heavyTarget;
+        private Quaternion handOrientation;
+        private Quaternion heavyRotationOffset;
+        private Vector3 heavyOffset;
+        private float spacing;
+
+        public event Action<int> Warn;
+        public event Action<BeamRelease> Released;
+
+        public BeamGrips(BeamTuning tuning) => this.tuning = tuning;
+
+        public BaggageItem Occupied(int hand) => heavy != null ? heavy : light[hand].Item;
+        public bool ActivelyHolding(int hand) =>
+            heavy != null ? heavyRelease.State == HeavyGripState.BothHands : light[hand].Item != null;
+
+        public void Update(BeamSample left, BeamSample right, Vector3 forward, double now)
+        {
+            hands[0] = left;
+            hands[1] = right;
+
+            if (heavy != null)
+            {
+                UpdateHeavy(forward, now);
+                return;
+            }
+
+            for (int index = 0; index < hands.Length; index++)
+            {
+                var sample = hands[index];
+                if (light[index].Item == null)
+                    continue;
+                if (!sample.Tracked || (!sample.Held && !sample.Released))
+                    ReleaseLight(index, true, now);
+                else if (sample.Released)
+                    ReleaseLight(index, false, now);
+            }
+
+            for (int index = 0; index < hands.Length; index++)
+            {
+                var sample = hands[index];
+                if (!sample.Tracked || !sample.Pressed || !sample.Held || light[index].Item != null ||
+                    !CanTake(sample.Item))
+                    continue;
+                if (sample.Item.Weight == BaggageWeight.Light)
+                {
+                    TakeLight(index, sample);
+                    continue;
+                }
+
+                int other = 1 - index;
+                if (light[other].Item == null && hands[other].Tracked && hands[other].Held &&
+                    hands[other].Item == sample.Item)
+                {
+                    heavy = sample.Item;
+                    heavy.Take();
+                    heavyRelease = new HeavyRelease(tuning.TogetherWindow, tuning.RegripGrace);
+                    CaptureHeavy(forward);
+                    return;
+                }
+
+                Warn?.Invoke(index);
+            }
+        }
+
+        private static bool CanTake(BaggageItem item) =>
+            item != null && (item.Motion == BaggageMotion.Loose || item.Motion == BaggageMotion.Stored);
+
+        private void TakeLight(int index, BeamSample sample)
+        {
+            var inverse = Quaternion.Inverse(sample.Aim.rotation);
+            light[index] = new LightGrip
+            {
+                Item = sample.Item,
+                Offset = inverse * (sample.Item.Body.position - sample.Aim.position),
+                Rotation = inverse * sample.Item.Body.rotation
+            };
+            sample.Item.Take();
+        }
+
+        private void ReleaseLight(int index, bool lostTracking, double now)
+        {
+            BaggageItem item = light[index].Item;
+            light[index] = default;
+            Vector3 velocity = lostTracking ? Vector3.zero : hands[index].Velocity;
+            var kind = lostTracking ? BeamReleaseKind.Drop : BeamReleaseKind.Placement;
+            if (!lostTracking && velocity.sqrMagnitude >= tuning.ThrowThreshold * tuning.ThrowThreshold)
+            {
+                velocity = Vector3.ClampMagnitude(velocity, tuning.ThrowSpeedLimit);
+                kind = BeamReleaseKind.Throw;
+            }
+            else
+            {
+                velocity = Vector3.zero;
+            }
+            Drop(item, kind, velocity, now);
+        }
+
+        private void UpdateHeavy(Vector3 forward, double now)
+        {
+            if (!hands[0].Tracked || !hands[1].Tracked)
+            {
+                ReleaseHeavy(HeavyReleaseResult.Dropped, now);
+                return;
+            }
+
+            var previousState = heavyRelease.State;
+            for (int index = 0; index < hands.Length; index++)
+            {
+                if (!hands[index].Released && hands[index].Held)
+                    continue;
+                if (heavyRelease.State != HeavyGripState.BothHands && heavyRelease.ReleasedHand == index)
+                    continue;
+
+                var result = heavyRelease.Release(index, now);
+                if (result == HeavyReleaseResult.None)
+                    continue;
+                ReleaseHeavy(result, now);
+                return;
+            }
+
+            if (heavyRelease.State != HeavyGripState.BothHands)
+            {
+                var result = heavyRelease.Advance(now);
+                if (result != HeavyReleaseResult.None)
+                {
+                    ReleaseHeavy(result, now);
+                    return;
+                }
+
+                int released = heavyRelease.ReleasedHand;
+                if (hands[released].Pressed && hands[released].Held &&
+                    heavyRelease.TryRegrip(released, hands[released].Item == heavy, now))
+                {
+                    CaptureHeavy(forward);
+                    return;
+                }
+
+                if (previousState != HeavyGripState.Grace && heavyRelease.State == HeavyGripState.Grace)
+                    Warn?.Invoke(1 - released);
+                return;
+            }
+
+            UpdateHeavyTarget(forward);
+        }
+
+        private void CaptureHeavy(Vector3 forward)
+        {
+            Vector3 left = hands[0].Aim.position;
+            Vector3 right = hands[1].Aim.position;
+            spacing = Vector3.Distance(left, right);
+            handOrientation = BeamMath.HandOrientation(left, right, forward, Quaternion.identity);
+            Quaternion inverse = Quaternion.Inverse(handOrientation);
+            heavyOffset = inverse * (heavy.Body.position - (left + right) * 0.5f);
+            heavyRotationOffset = inverse * heavy.Body.rotation;
+            UpdateHeavyTarget(forward);
+        }
+
+        private void UpdateHeavyTarget(Vector3 forward)
+        {
+            Vector3 left = hands[0].Aim.position;
+            Vector3 right = hands[1].Aim.position;
+            handOrientation = BeamMath.HandOrientation(left, right, forward, handOrientation);
+            heavyTarget = new Pose(BeamMath.HeavyTarget(left, right, spacing, tuning.SpacingGain, forward) +
+                handOrientation * heavyOffset, handOrientation * heavyRotationOffset);
+        }
+
+        private void ReleaseHeavy(HeavyReleaseResult result, double now)
+        {
+            BaggageItem item = heavy;
+            heavy = null;
+            heavyRelease = null;
+            Drop(item, result == HeavyReleaseResult.Intentional ? BeamReleaseKind.Placement : BeamReleaseKind.Drop,
+                Vector3.zero, now);
+        }
+
+        private void Drop(BaggageItem item, BeamReleaseKind kind, Vector3 velocity, double now)
+        {
+            var pose = new Pose(item.Body.position, item.Body.rotation);
+            item.Drop(velocity);
+            Released?.Invoke(new BeamRelease(item, kind, pose, velocity, now));
+        }
+
+        public void Follow(float deltaTime)
+        {
+            if (heavy != null)
+            {
+                heavy.Follow(heavyTarget, deltaTime);
+                return;
+            }
+
+            for (int index = 0; index < hands.Length; index++)
+            {
+                var grip = light[index];
+                if (grip.Item == null)
+                    continue;
+                var aim = hands[index].Aim;
+                grip.Item.Follow(new Pose(aim.position + aim.rotation * grip.Offset, aim.rotation * grip.Rotation),
+                    deltaTime);
+            }
+        }
+
+        public void Cancel(double now)
+        {
+            if (heavy != null)
+                ReleaseHeavy(HeavyReleaseResult.Dropped, now);
+            for (int index = 0; index < hands.Length; index++)
+                if (light[index].Item != null)
+                    ReleaseLight(index, true, now);
+        }
+    }
+}
