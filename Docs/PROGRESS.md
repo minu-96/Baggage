@@ -45,3 +45,5 @@
 - 100·200·300·400개 × 활성·슬립·충돌 기상 케이스를 포함한 성능 측정 씬을 만들었다. 결과는 CSV와 Unity 로그에 남는다.
 - EditMode 27개와 PlayMode 22개가 통과했다. 생성 파일 52개의 체크섬이 재실행 전후 일치했다. 에디터에서 12개 부하 케이스의 물리·기상 동작과 CSV 출력을 검증했다.
 - `Logs/Baggage/Quest/performance-editor.csv`는 무그래픽 에디터 기록이다. Quest CPU/GPU·드로우콜·실제 주사율에 대한 결과는 기기에서 수집한다.
+- Android Vulkan 가방 셰이더와 ARM64 APK 빌드가 성공했다. 코어 게임·부하 씬 포함, Quest 3 매니페스트, OpenXR 라이브러리 및 기존 Core APK와 동일한 서명을 확인했다. `Builds/Quest/BAGGAGE-Quest.apk`의 SHA-256은 `81a65519ef4a00212134d071e418b8bce921106f4ab3f8fc71b4700078165866`이다.
+- ADB에 연결된 Quest가 없어 착용 검증 및 72fps·드로우콜·GPU 측정은 남았다. 실측 결과가 확보되면 런타임 더미 병합 필요성을 판단한다.
