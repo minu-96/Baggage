@@ -1,6 +1,6 @@
 {
     "name": "Baggage.Runtime",
     "rootNamespace": "Baggage",
-    "references": ["Unity.InputSystem", "Unity.XR.Interaction.Toolkit", "Unity.XR.MetaOpenXR"],
+    "references": ["Unity.InputSystem", "Unity.XR.Interaction.Toolkit", "Unity.XR.MetaOpenXR", "Unity.TextMeshPro"],
     "autoReferenced": true
 }

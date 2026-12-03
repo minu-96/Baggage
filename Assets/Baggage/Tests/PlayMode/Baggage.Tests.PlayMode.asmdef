@@ -1,5 +1,5 @@
 {
     "name": "Baggage.Tests.PlayMode",
-    "references": ["Baggage.Runtime"],
+    "references": ["Baggage.Runtime", "Unity.XR.Interaction.Toolkit", "Unity.TextMeshPro"],
     "optionalUnityReferences": ["TestAssemblies"]
 }

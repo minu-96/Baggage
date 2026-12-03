@@ -12,6 +12,7 @@ namespace Baggage
         [SerializeField] private InputAction tracking;
         [SerializeField] private InputAction calibration;
         [SerializeField] private InputAction restart;
+        [SerializeField] private GameObject trackedVisual;
         private LineRenderer line;
         private HapticImpulsePlayer haptics;
         private readonly Vector3[] positions = new Vector3[32];
@@ -45,6 +46,8 @@ namespace Baggage
             };
         }
 
+        public void SetTrackedVisual(GameObject visual) => trackedVisual = visual;
+
         private void Awake()
         {
             line = GetComponent<LineRenderer>();
@@ -65,6 +68,8 @@ namespace Baggage
             tracking.Disable();
             calibration.Disable();
             restart.Disable();
+            if (trackedVisual != null)
+                trackedVisual.SetActive(false);
         }
 
         public void Sample(double time)
@@ -74,7 +79,7 @@ namespace Baggage
                 ClearVelocity();
                 return;
             }
-            positions[nextSample] = transform.position;
+            positions[nextSample] = transform.localPosition;
             times[nextSample] = time;
             nextSample = (nextSample + 1) % positions.Length;
             sampleCount = Mathf.Min(sampleCount + 1, positions.Length);
@@ -101,13 +106,18 @@ namespace Baggage
             }
 
             double elapsed = times[latest] - times[oldest];
-            return elapsed > 0 ? (positions[latest] - positions[oldest]) / (float)elapsed : Vector3.zero;
+                        if (elapsed <= 0)
+                return Vector3.zero;
+            Vector3 localVelocity = (positions[latest] - positions[oldest]) / (float)elapsed;
+            return transform.parent != null ? transform.parent.TransformVector(localVelocity) : localVelocity;
         }
 
         public void Pulse(float amplitude, float duration) => haptics.SendHapticImpulse(amplitude, duration);
 
         public void Draw(bool visible, Vector3 end, Color color)
         {
+            if (trackedVisual != null && trackedVisual.activeSelf != visible)
+                trackedVisual.SetActive(visible);
             line.enabled = visible;
             if (!visible)
                 return;

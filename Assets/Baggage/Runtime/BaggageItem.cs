@@ -4,7 +4,7 @@ namespace Baggage
 {
     public enum BaggageWeight { Light, Heavy }
     public enum BaggageProcessing { Unprocessed, Provisional, Loaded, Isolated }
-    public enum BaggageMotion { Parked, Loose, Held, Stored }
+    public enum BaggageMotion { Parked, Loose, Held, Stored, Conveying }
 
     [RequireComponent(typeof(Rigidbody), typeof(BoxCollider))]
     public sealed class BaggageItem : MonoBehaviour
@@ -66,6 +66,23 @@ namespace Baggage
             Body.angularVelocity = Vector3.zero;
             Body.WakeUp();
             Motion = BaggageMotion.Loose;
+        }
+
+        public bool BeginLoading()
+        {
+            if (Motion != BaggageMotion.Loose || Processing != BaggageProcessing.Unprocessed)
+                return false;
+            Freeze();
+            Processing = BaggageProcessing.Provisional;
+            Motion = BaggageMotion.Conveying;
+            return true;
+        }
+
+        public void CompleteLoading()
+        {
+            Processing = BaggageProcessing.Loaded;
+            Motion = BaggageMotion.Parked;
+            gameObject.SetActive(false);
         }
 
         public void Follow(Pose target, float deltaTime)

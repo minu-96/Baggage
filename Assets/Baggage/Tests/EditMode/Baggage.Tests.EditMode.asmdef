@@ -1,6 +1,6 @@
 {
     "name": "Baggage.Tests.EditMode",
-    "references": ["Baggage.Runtime"],
+    "references": ["Baggage.Runtime", "Unity.XR.Interaction.Toolkit"],
     "includePlatforms": ["Editor"],
     "optionalUnityReferences": ["TestAssemblies"]
 }

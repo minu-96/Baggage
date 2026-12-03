@@ -58,14 +58,18 @@ namespace Baggage.Tests
         {
             var bag = Bag(BaggageWeight.Heavy, new Vector3(0, 5, 1));
             var other = Bag(BaggageWeight.Heavy, new Vector3(3, 5, 1), 2);
-            int warnings = 0;
-            grips.Warn += _ => warnings++;
             Step(On(bag, true), Off(), 0);
-            Assert.That(warnings, Is.EqualTo(1));
+            Assert.That(grips.TryGetStrain(0, out var contact, out var initial), Is.True);
             Assert.That(bag.Motion, Is.EqualTo(BaggageMotion.Loose));
-            Step(On(bag), On(other, true), 0.02);
+            Step(On(null, false, 0.16f), On(other, true), 0.02);
+            Assert.That(grips.TryGetStrain(0, out var movedContact, out var stronger), Is.True);
+            Assert.That(movedContact, Is.EqualTo(contact));
+            Assert.That(stronger, Is.GreaterThan(initial));
             Assert.That(grips.Occupied(1), Is.Null);
-            grips.Update(On(bag), On(bag, true, 0.3f), Vector3.forward, 0.04);
+            Assert.That(bag.Body.isKinematic, Is.False);
+            Step(On(null), Off(other), 0.03);
+            grips.Update(On(null), On(bag, true, 0.3f), Vector3.forward, 0.04);
+            Assert.That(grips.TryGetStrain(0, out _, out _), Is.False);
             Assert.That(grips.Occupied(0), Is.SameAs(bag));
             Assert.That(grips.Occupied(1), Is.SameAs(bag));
             Assert.That(bag.Body.mass, Is.EqualTo(23));
@@ -78,6 +82,20 @@ namespace Baggage.Tests
             Assert.That(releases[0].Kind, Is.EqualTo(BeamReleaseKind.Placement));
             Assert.That(releases[0].Velocity, Is.EqualTo(Vector3.zero));
             Assert.That(bag.Body.linearVelocity, Is.EqualTo(Vector3.zero));
+        }
+
+        [Test]
+        public void SingleHeavyLatchClearsOnTriggerReleaseOrTrackingLoss()
+        {
+            var bag = Bag(BaggageWeight.Heavy, new Vector3(0f, 5f, 1f));
+            Step(On(bag, true), Off(), 0);
+            Step(Off(bag), Off(), 0.04);
+            Assert.That(grips.TryGetStrain(0, out _, out _), Is.False);
+            Step(On(bag, true), Off(), 0.08);
+            Step(default, Off(), 0.1);
+            Assert.That(grips.TryGetStrain(0, out _, out _), Is.False);
+            Assert.That(releases, Is.Empty);
+            Assert.That(bag.Motion, Is.EqualTo(BaggageMotion.Loose));
         }
 
         [UnityTest]
@@ -166,7 +184,7 @@ namespace Baggage.Tests
             grips.Update(left, right, Vector3.forward, time);
 
         private static BeamSample On(BaggageItem bag, bool press = false, float x = 0) =>
-            new(new Pose(new Vector3(x, 5, 0), Quaternion.identity), bag, Vector3.zero, true, true, press, false, Vector3.zero);
+            new(new Pose(new Vector3(x, 5, 0), Quaternion.identity), bag, bag != null ? bag.Body.position : Vector3.zero, true, true, press, false, Vector3.zero);
 
         private static BeamSample Off(BaggageItem bag = null, Vector3 velocity = default) =>
             new(new Pose(Vector3.zero, Quaternion.identity), bag, Vector3.zero, true, false, false, bag != null, velocity);

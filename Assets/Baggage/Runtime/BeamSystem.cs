@@ -46,7 +46,7 @@ namespace Baggage
             Vector3 forward = Vector3.ProjectOnPlane(head.forward, Vector3.up).normalized;
             if (forward.sqrMagnitude < 0.01f)
                 forward = Vector3.forward;
-            grips.Update(leftSample, rightSample, forward, time);
+            grips.Update(leftSample, rightSample, forward, time, Range);
             Feedback(0, left, leftSample, time);
             Feedback(1, right, rightSample, time);
         }
@@ -87,6 +87,17 @@ namespace Baggage
 
         private void Feedback(int index, BeamHandInput hand, BeamSample sample, double now)
         {
+            if (grips.TryGetStrain(index, out Vector3 contact, out float amplitude))
+            {
+                hand.Draw(sample.Tracked, contact, warningColor);
+                if (now >= nextPulse[index])
+                {
+                    hand.Pulse(amplitude, tuning.StrainPulseInterval);
+                    nextPulse[index] = now + tuning.StrainPulseInterval;
+                }
+                return;
+            }
+
             var bag = grips.Occupied(index);
             Vector3 end = bag != null ? bag.Body.worldCenterOfMass : sample.Hit;
             Color color = now < warningUntil[index] && warningUntil[index] > 0

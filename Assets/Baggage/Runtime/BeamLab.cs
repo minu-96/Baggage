@@ -18,6 +18,8 @@ namespace Baggage
         [SerializeField, Min(0)] private float firstDropSeconds = 1.5f;
         [SerializeField, Min(0)] private float dropSpacingSeconds = 1.5f;
         [SerializeField, Min(1)] private float displayHz = 72f;
+        [SerializeField] private WorkshopPath path;
+        [SerializeField] private BeltLoader loader;
         private Coroutine dropRoutine;
         private AudioClip cueClip;
 
@@ -30,6 +32,12 @@ namespace Baggage
             outlets = dropOutlets;
             cues = indicators;
             cueSource = sound;
+        }
+
+        public void ConfigureWorkshop(WorkshopPath route, BeltLoader belt)
+        {
+            path = route;
+            loader = belt;
         }
 
         private void Start()
@@ -54,6 +62,8 @@ namespace Baggage
                 StopCoroutine(dropRoutine);
             cueSource.Stop();
             beams.ResetGrips();
+            path?.ResetPosition();
+            loader?.ResetLoader();
             for (int index = 0; index < bags.Length; index++)
             {
                 var outlet = outlets[index];

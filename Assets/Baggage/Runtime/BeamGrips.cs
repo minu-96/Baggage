@@ -36,14 +36,16 @@ namespace Baggage
         public readonly Pose Pose;
         public readonly Vector3 Velocity;
         public readonly double Time;
+        public readonly float PositionError;
 
-        public BeamRelease(BaggageItem item, BeamReleaseKind kind, Pose pose, Vector3 velocity, double time)
+        public BeamRelease(BaggageItem item, BeamReleaseKind kind, Pose pose, Vector3 velocity, double time, float positionError = 0f)
         {
             Item = item;
             Kind = kind;
             Pose = pose;
             Velocity = velocity;
             Time = time;
+            PositionError = positionError;
         }
     }
 
@@ -56,6 +58,16 @@ namespace Baggage
             public Quaternion Rotation;
         }
 
+        private struct HeavyLatch
+        {
+            public BaggageItem Item;
+            public Vector3 AimOffset;
+            public Vector3 ContactOffset;
+
+            public Vector3 Contact => Item.Body.position + Item.Body.rotation * ContactOffset;
+        }
+
+        private readonly HeavyLatch[] latches = new HeavyLatch[2];
         private readonly BeamTuning tuning;
         private readonly BeamSample[] hands = new BeamSample[2];
         private readonly LightGrip[] light = new LightGrip[2];
@@ -76,7 +88,21 @@ namespace Baggage
         public bool ActivelyHolding(int hand) =>
             heavy != null ? heavyRelease.State == HeavyGripState.BothHands : light[hand].Item != null;
 
-        public void Update(BeamSample left, BeamSample right, Vector3 forward, double now)
+        public bool TryGetStrain(int hand, out Vector3 contact, out float amplitude)
+        {
+            var latch = latches[hand];
+            contact = default;
+            amplitude = 0;
+            if (latch.Item == null)
+                return false;
+            contact = latch.Contact;
+            var aim = hands[hand].Aim;
+            Vector3 demanded = aim.position + aim.rotation * latch.AimOffset;
+            amplitude = tuning.StrainAmplitude(Vector3.Distance(demanded, contact));
+            return true;
+        }
+
+        public void Update(BeamSample left, BeamSample right, Vector3 forward, double now, float range = float.PositiveInfinity)
         {
             hands[0] = left;
             hands[1] = right;
@@ -90,6 +116,11 @@ namespace Baggage
             for (int index = 0; index < hands.Length; index++)
             {
                 var sample = hands[index];
+                var latch = latches[index];
+                if (latch.Item != null && (!sample.Held || sample.Released || !sample.Tracked ||
+                    !CanTake(latch.Item) || Vector3.Distance(sample.Aim.position, latch.Contact) > range + tuning.StrainFullDistance))
+                    latches[index] = default;
+
                 if (light[index].Item == null)
                     continue;
                 if (!sample.Tracked || (!sample.Held && !sample.Released))
@@ -102,7 +133,7 @@ namespace Baggage
             {
                 var sample = hands[index];
                 if (!sample.Tracked || !sample.Pressed || !sample.Held || light[index].Item != null ||
-                    !CanTake(sample.Item))
+                    latches[index].Item != null || !CanTake(sample.Item))
                     continue;
                 if (sample.Item.Weight == BaggageWeight.Light)
                 {
@@ -110,18 +141,21 @@ namespace Baggage
                     continue;
                 }
 
-                int other = 1 - index;
-                if (light[other].Item == null && hands[other].Tracked && hands[other].Held &&
-                    hands[other].Item == sample.Item)
+                latches[index] = new HeavyLatch
                 {
-                    heavy = sample.Item;
-                    heavy.Take();
-                    heavyRelease = new HeavyRelease(tuning.TogetherWindow, tuning.RegripGrace);
-                    CaptureHeavy(forward);
-                    return;
-                }
+                    Item = sample.Item,
+                    AimOffset = Quaternion.Inverse(sample.Aim.rotation) * (sample.Hit - sample.Aim.position),
+                    ContactOffset = Quaternion.Inverse(sample.Item.Body.rotation) * (sample.Hit - sample.Item.Body.position)
+                };
+            }
 
-                Warn?.Invoke(index);
+            if (latches[0].Item != null && latches[0].Item == latches[1].Item)
+            {
+                heavy = latches[0].Item;
+                Array.Clear(latches, 0, latches.Length);
+                heavy.Take();
+                heavyRelease = new HeavyRelease(tuning.TogetherWindow, tuning.RegripGrace);
+                CaptureHeavy(forward);
             }
         }
 
@@ -233,14 +267,14 @@ namespace Baggage
             heavy = null;
             heavyRelease = null;
             Drop(item, result == HeavyReleaseResult.Intentional ? BeamReleaseKind.Placement : BeamReleaseKind.Drop,
-                Vector3.zero, now);
+                Vector3.zero, now, Vector3.Distance(item.Body.position, heavyTarget.position));
         }
 
-        private void Drop(BaggageItem item, BeamReleaseKind kind, Vector3 velocity, double now)
+        private void Drop(BaggageItem item, BeamReleaseKind kind, Vector3 velocity, double now, float positionError = 0f)
         {
             var pose = new Pose(item.Body.position, item.Body.rotation);
             item.Drop(velocity);
-            Released?.Invoke(new BeamRelease(item, kind, pose, velocity, now));
+            Released?.Invoke(new BeamRelease(item, kind, pose, velocity, now, positionError));
         }
 
         public void Follow(float deltaTime)
@@ -264,6 +298,7 @@ namespace Baggage
 
         public void Cancel(double now)
         {
+            Array.Clear(latches, 0, latches.Length);
             if (heavy != null)
                 ReleaseHeavy(HeavyReleaseResult.Dropped, now);
             for (int index = 0; index < hands.Length; index++)

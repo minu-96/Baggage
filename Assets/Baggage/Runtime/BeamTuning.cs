@@ -25,6 +25,15 @@ namespace Baggage
         [field: SerializeField, Range(0, 1)] public float HoldAmplitude { get; private set; } = 0.12f;
         [field: SerializeField, Min(0.01f)] public float HoldPulseInterval { get; private set; } = 0.20f;
 
+        [field: SerializeField, Range(0, 1)] public float StrainMinimum { get; private set; } = 0.18f;
+        [field: SerializeField, Range(0, 1)] public float StrainMaximum { get; private set; } = 0.78f;
+        [field: SerializeField, Min(0f)] public float StrainDeadZone { get; private set; } = 0.025f;
+        [field: SerializeField, Min(0.01f)] public float StrainFullDistance { get; private set; } = 0.22f;
+        [field: SerializeField, Min(0.01f)] public float StrainPulseInterval { get; private set; } = 0.10f;
+
+        public float StrainAmplitude(float displacement) =>
+            Mathf.Lerp(StrainMinimum, StrainMaximum, Mathf.InverseLerp(StrainDeadZone, StrainFullDistance, displacement));
+
         public float MeasureArmLength(float controllerSpan)
         {
             return Mathf.Clamp((controllerSpan - ShoulderWidth) * 0.5f, MinimumArmLength, MaximumArmLength);

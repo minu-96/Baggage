@@ -1,0 +1,234 @@
+using System;
+using System.Collections.Generic;
+using TMPro;
+using UnityEngine;
+
+namespace Baggage
+{
+    public sealed class BeltLoader : MonoBehaviour
+    {
+        private struct Flight
+        {
+            public BaggageItem Item;
+            public int BagId;
+            public bool Eligible;
+            public double Expires;
+            public Vector3 Previous;
+        }
+
+        private struct Cargo
+        {
+            public BaggageItem Item;
+            public Pose Origin;
+            public float Elapsed;
+        }
+
+        [SerializeField] private BeamSystem beamSystem;
+        [SerializeField] private BoxCollider mouth;
+        [SerializeField] private Transform cargoExit;
+        [SerializeField] private GameObject readyLamp;
+        [SerializeField] private GameObject busyLamp;
+        [SerializeField] private TMP_Text tally;
+        [SerializeField, Min(0)] private float cooldown = 1.2f;
+        [SerializeField, Min(0)] private float settleTolerance = 0.07f;
+        [SerializeField, Range(0, 90)] private float throwIntentHalfAngle = 55f;
+        [SerializeField, Min(0.01f)] private float flightSeconds = 4f;
+        [SerializeField, Min(0.01f)] private float transitSeconds = 1.5f;
+        [SerializeField, Min(0)] private float rejectSpeed = 1.1f;
+        private readonly List<Flight> flights = new();
+        private readonly List<Cargo> cargo = new();
+        private double readyAt;
+        private bool lampReady;
+
+        public int LoadedCount { get; private set; }
+        public int ThrowAttempts { get; private set; }
+        public int ThrowHits { get; private set; }
+        public event Action<BaggageItem> Entered;
+
+        public void Configure(BeamSystem beams, BoxCollider intake, Transform exit, GameObject ready,
+            GameObject busy, TMP_Text counter)
+        {
+            beamSystem = beams;
+            mouth = intake;
+            cargoExit = exit;
+            readyLamp = ready;
+            busyLamp = busy;
+            tally = counter;
+        }
+
+        private void OnEnable()
+        {
+            BindBeams();
+            RefreshSignals(Time.unscaledTimeAsDouble, true);
+        }
+
+        private void Start() => BindBeams();
+
+        private void BindBeams()
+        {
+            if (beamSystem == null || beamSystem.Grips == null)
+                return;
+            beamSystem.Grips.Released -= OnRelease;
+            beamSystem.Grips.Released += OnRelease;
+        }
+
+        private void OnDisable()
+        {
+            if (beamSystem != null && beamSystem.Grips != null)
+                beamSystem.Grips.Released -= OnRelease;
+        }
+
+        public bool Ready(double now) => now >= readyAt;
+
+        public void OnRelease(BeamRelease release)
+        {
+            var item = release.Item;
+            flights.RemoveAll(flight => flight.Item == item);
+            if (item.Motion != BaggageMotion.Loose || item.Processing != BaggageProcessing.Unprocessed)
+                return;
+
+            if (release.Kind == BeamReleaseKind.Placement &&
+                release.PositionError <= settleTolerance && IntersectsMouth(release.Pose.position, release.Pose.position))
+            {
+                ResolveEntry(item, RecordAttempt(release.Time));
+            }
+            else if (release.Kind == BeamReleaseKind.Throw && IsThrowAttempt(release))
+            {
+                ThrowAttempts++;
+                flights.Add(new Flight
+                {
+                    Item = item,
+                    BagId = item.Id,
+                    Eligible = RecordAttempt(release.Time),
+                    Expires = release.Time + flightSeconds,
+                    Previous = release.Pose.position
+                });
+            }
+        }
+
+        private bool RecordAttempt(double time)
+        {
+            if (!Ready(time))
+                return false;
+            readyAt = time + cooldown;
+            return true;
+        }
+
+        private bool IsThrowAttempt(BeamRelease release)
+        {
+            Vector3 toward = Vector3.ProjectOnPlane(mouth.transform.TransformPoint(mouth.center) -
+                release.Pose.position, Vector3.up);
+            Vector3 travel = Vector3.ProjectOnPlane(release.Velocity, Vector3.up);
+            return IntersectsMouth(release.Pose.position, release.Pose.position) ||
+                travel.sqrMagnitude > 0.0001f && Vector3.Angle(travel, toward) <= throwIntentHalfAngle;
+        }
+
+        private bool IntersectsMouth(Vector3 start, Vector3 end)
+        {
+            start = mouth.transform.InverseTransformPoint(start) - mouth.center;
+            end = mouth.transform.InverseTransformPoint(end) - mouth.center;
+            var bounds = new Bounds(Vector3.zero, mouth.size);
+            Vector3 segment = end - start;
+            return bounds.Contains(start) || bounds.Contains(end) ||
+                segment.sqrMagnitude > 0.000001f && bounds.IntersectRay(new Ray(start, segment.normalized),
+                    out float distance) && distance <= segment.magnitude;
+        }
+
+        private void FixedUpdate() => Tick(Time.unscaledTimeAsDouble, Time.fixedDeltaTime);
+
+        public void Tick(double now, float delta)
+        {
+            for (int index = cargo.Count - 1; index >= 0; index--)
+            {
+                var entry = cargo[index];
+                entry.Elapsed += delta;
+                float t = Mathf.Clamp01(entry.Elapsed / transitSeconds);
+                entry.Item.Body.MovePosition(Vector3.Lerp(entry.Origin.position, cargoExit.position, t));
+                entry.Item.Body.MoveRotation(Quaternion.Slerp(entry.Origin.rotation, cargoExit.rotation, t));
+                if (t >= 1f)
+                {
+                    cargo.RemoveAt(index);
+                    entry.Item.CompleteLoading();
+                    LoadedCount++;
+                    RefreshTally();
+                }
+                else
+                    cargo[index] = entry;
+            }
+
+            for (int index = flights.Count - 1; index >= 0; index--)
+            {
+                var flight = flights[index];
+                var item = flight.Item;
+                if (item == null || item.Id != flight.BagId || item.Motion != BaggageMotion.Loose || now >= flight.Expires)
+                {
+                    flights.RemoveAt(index);
+                    continue;
+                }
+
+                Vector3 position = item.Body.position;
+                if (IntersectsMouth(flight.Previous, position))
+                {
+                    flights.RemoveAt(index);
+                    if (flight.Eligible)
+                        ThrowHits++;
+                    ResolveEntry(item, flight.Eligible);
+                }
+                else
+                {
+                    flight.Previous = position;
+                    flights[index] = flight;
+                }
+            }
+
+            RefreshSignals(now);
+        }
+
+        private void ResolveEntry(BaggageItem item, bool eligible)
+        {
+            if (!eligible)
+            {
+                var local = mouth.transform.InverseTransformPoint(item.Body.position) - mouth.center;
+                float side = local.x < 0f ? -1f : 1f;
+                item.Body.linearVelocity = mouth.transform.right * (side * rejectSpeed) -
+                    mouth.transform.forward * (rejectSpeed * 0.5f) + Vector3.up * 0.25f;
+                return;
+            }
+
+            if (!item.BeginLoading())
+                return;
+            cargo.Add(new Cargo { Item = item, Origin = new Pose(item.Body.position, item.Body.rotation) });
+            Entered?.Invoke(item);
+        }
+
+        private void RefreshSignals(double now, bool force = false)
+        {
+            bool ready = Ready(now);
+            if (!force && lampReady == ready)
+                return;
+            lampReady = ready;
+            if (readyLamp != null)
+                readyLamp.SetActive(ready);
+            if (busyLamp != null)
+                busyLamp.SetActive(!ready);
+        }
+
+        private void RefreshTally()
+        {
+            if (tally != null)
+                tally.SetText("LOADED  {0:0}", LoadedCount);
+        }
+
+        public void ResetLoader()
+        {
+            flights.Clear();
+            cargo.Clear();
+            LoadedCount = 0;
+            ThrowAttempts = 0;
+            ThrowHits = 0;
+            readyAt = 0;
+            RefreshTally();
+            RefreshSignals(0, true);
+        }
+    }
+}
