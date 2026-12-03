@@ -4,7 +4,7 @@ Meta Quest 3용 수하물 작업 VR 아케이드 프로토타입. Unity 6000.6.0
 
 ## Quest 3에서 플레이
 
-USB 디버깅을 켠 Quest 3에 `Builds/Quest/BAGGAGE-Core.apk`를 설치한다. 이전 테스트 APK와 같은 앱 ID를 사용하므로 `adb install -r Builds/Quest/BAGGAGE-Core.apk`로 업데이트할 수 있다.
+USB 디버깅을 켠 Quest 3에 `Builds/Quest/BAGGAGE-Quest.apk`를 설치한다. 이전 테스트 APK와 같은 앱 ID를 사용하므로 `adb install -r Builds/Quest/BAGGAGE-Quest.apk`로 업데이트할 수 있다.
 
 - 양팔을 벌리고 양쪽 **그립**을 누르면 빔 사거리를 보정한다. 가벼운 짐은 **트리거** 하나, 무거운 짐은 빔 두 개로 든다.
 - **왼쪽 스틱**을 써서 노란 바닥 표시 사이를 이동한다. 스틱을 누르면 이동 중 비네팅 강도가 바뀐다.
@@ -13,6 +13,18 @@ USB 디버깅을 켠 Quest 3에 `Builds/Quest/BAGGAGE-Core.apk`를 설치한다.
 - 두 번째 편부터 가방 한 면의 라이터 스티커를 확인해 벨트 옆 격리함에 놓을 수 있다. 라이터가 벨트에 들어가면 경보와 함께 역주행하고 벨트가 8초간 멈춘다.
 - 세 번째 편은 작업 시간이 170초이고 벨트까지의 거리가 3.5m다. 처리율이 50% 미만인 편이 연속 두 번 나오면 그 편에서 끝난다. R3 정산을 마치면 게시판에서 종료 사유와 누적 급여를 볼 수 있다.
 - **오른쪽 B**로 첫 편부터 다시 시작한다.
+
+## Quest 3 성능 측정
+
+보정 화면에서 양쪽 스틱을 **1.5초 눌러** Performance Lab을 연다. 헤드셋을 착용한 상태에서 짐 더미 쪽을 보면 약 90초 동안 100·200·300·400개의 깨어 있는 더미, 슬립 더미, 충돌로 기상하는 더미를 차례대로 측정한다. 오른쪽 B로 R1에 돌아온다.
+
+결과는 `baggage-benchmark.csv`와 Unity 로그의 `[BAGGAGE PERF]` 줄에 기록된다. Quest가 연결된 상태에서는 아래 명령으로 로그를 읽을 수 있다.
+
+```sh
+adb logcat -d -s Unity | rg '\[BAGGAGE PERF\]'
+```
+
+결과의 `NA`는 해당 플랫폼에서 읽을 수 없는 카운터다. Quest에서는 디스플레이 주사율과 프레임 시간, CPU·GPU 비용, 최대 드로우콜·삼각형 수를 함께 확인한다.
 
 ## 빌드 및 검증
 
@@ -27,6 +39,6 @@ Unity에서 **BAGGAGE → Open Core**로 게임 씬을 연다. Android가 활성
 ./Tools/unity-baggage.sh apk
 ```
 
-Unity 실행 파일과 APK 출력 경로는 `BAGGAGE_UNITY`, `BAGGAGE_APK_PATH`로 지정할 수 있다. 수치는 `BeamTuning`, 편별 `ShiftSchedule`, Core 씬의 컴포넌트 Inspector에서 조정한다. 임시 가방 프리팹은 `Assets/Baggage/BeamLab/CoreBaggage`에서 개별 교체할 수 있다.
+Unity 실행 파일과 APK 출력 경로는 `BAGGAGE_UNITY`, `BAGGAGE_APK_PATH`로 지정할 수 있다. 수치는 `BeamTuning`, 편별 `ShiftSchedule`, Core 씬의 컴포넌트 Inspector에서 조정한다. 에디터 부하 테스트 CSV는 `Logs/Baggage/performance-editor.csv`에 저장된다. 임시 가방 프리팹은 `Assets/Baggage/BeamLab/CoreBaggage`에서 개별 교체할 수 있다.
 
 [진행 기록](Docs/PROGRESS.md) · [검증 목록](Docs/TEST_PLAN.md)

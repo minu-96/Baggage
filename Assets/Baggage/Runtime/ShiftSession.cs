@@ -1,8 +1,6 @@
-using System.Collections;
 using System.Collections.Generic;
 using UnityEngine;
-using UnityEngine.XR;
-using UnityEngine.XR.OpenXR.Features.Meta;
+using UnityEngine.SceneManagement;
 
 namespace Baggage
 {
@@ -119,9 +117,9 @@ namespace Baggage
             zones.Isolated += Isolate;
             beams.Calibrated += EndCalibration;
             ResetSession(Time.unscaledTimeAsDouble);
-#if UNITY_ANDROID && !UNITY_EDITOR
-            StartCoroutine(RequestDisplayRate());
-#endif
+            StartCoroutine(QuestTiming.Request(displayHz));
+            if (Debug.isDebugBuild && gameObject.scene.name == "Core" && Application.CanStreamedLevelBeLoaded("Performance"))
+                gameObject.AddComponent<PerformanceEntry>();
         }
 
         private List<BaggageItem> VariantsFor(BaggageWeight weight, BaggageItem fallback)
@@ -337,29 +335,6 @@ namespace Baggage
             alarmSource.Play();
             refreshAt = 0;
         }
-
-#if UNITY_ANDROID && !UNITY_EDITOR
-        private IEnumerator RequestDisplayRate()
-        {
-            var displays = new List<XRDisplaySubsystem>();
-            float deadline = Time.realtimeSinceStartup + 10f;
-            while (Time.realtimeSinceStartup < deadline)
-            {
-                SubsystemManager.GetSubsystems(displays);
-                foreach (var display in displays)
-                {
-                    if (!display.running)
-                        continue;
-                    bool accepted = display.TryRequestDisplayRefreshRate(displayHz);
-                    yield return null;
-                    if (display.TryGetDisplayRefreshRate(out float actual))
-                        Debug.Log($"[BAGGAGE] XR refresh requested {displayHz} Hz, accepted={accepted}, current={actual} Hz.");
-                    yield break;
-                }
-                yield return null;
-            }
-        }
-#endif
 
         private void OnDestroy()
         {

@@ -148,11 +148,18 @@ namespace Baggage.Tests
             var bag = Bag(1, new Vector3(36, 0.7f, 0.4f));
             bag.GetComponent<BoxCollider>().size = Vector3.one * 0.25f;
             pile.Track(bag);
+            Assert.That(pile.LooseCount, Is.EqualTo(1));
             yield return new WaitForSecondsRealtime(1.2f);
             Assert.That(pile.HeightToward(new Vector3(36, 1.6f, 0), Vector3.forward),
                 Is.EqualTo(0.25f).Within(0.04f));
             bag.Store(new Pose(bag.Body.position, bag.Body.rotation));
             Assert.That(pile.HeightToward(new Vector3(36, 1.6f, 0), Vector3.forward), Is.Zero);
+            Assert.That(pile.LooseCount, Is.Zero);
+            bag.Take();
+            bag.Drop(Vector3.zero);
+            Assert.That(pile.LooseCount, Is.EqualTo(1));
+            bag.gameObject.SetActive(false);
+            Assert.That(pile.LooseCount, Is.Zero);
         }
 
         [UnityTest]

@@ -38,3 +38,10 @@
 - EditMode 27개와 PlayMode 21개가 통과했다. 씬·R3 시퀀스·수하물 프리팹과 메시 파일 50개의 체크섬은 재생성 후 같았다.
 - Android ARM64 Core APK의 Quest 3 대상, OpenXR 로더 및 직전 Shift APK와의 서명 일치를 확인했다. `Builds/Quest/BAGGAGE-Core.apk`의 SHA-256은 `b485e3f61e97b54e1a462f92d2fe0fcab1464d328acd17dd4df0f5f65ef86754`이다.
 - ADB에 연결된 Quest가 없어 착용 검증과 72fps·누적 더미 부하 측정은 Phase 6에 남았다.
+
+## Phase 6
+
+- 가방 12종과 라이터 스티커의 서브메시를 각각 1개로 줄이고 공용 URP 머티리얼을 적용했다. 더미 등록은 바닥의 느슨한 짐만 대상으로 하며 안착 경계를 캐시한다.
+- 100·200·300·400개 × 활성·슬립·충돌 기상 케이스를 포함한 성능 측정 씬을 만들었다. 결과는 CSV와 Unity 로그에 남는다.
+- EditMode 27개와 PlayMode 22개가 통과했다. 생성 파일 52개의 체크섬이 재실행 전후 일치했다. 에디터에서 12개 부하 케이스의 물리·기상 동작과 CSV 출력을 검증했다.
+- `Logs/Baggage/Quest/performance-editor.csv`는 무그래픽 에디터 기록이다. Quest CPU/GPU·드로우콜·실제 주사율에 대한 결과는 기기에서 수집한다.

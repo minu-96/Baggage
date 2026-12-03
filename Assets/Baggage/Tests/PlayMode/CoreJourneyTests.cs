@@ -32,6 +32,15 @@ namespace Baggage.Tests
             Assert.That(firstFlightBags.Select(bag => bag.name).Distinct().Count(), Is.EqualTo(12));
             Assert.That(firstFlightBags.Select(bag => bag.transform.Find("Replaceable Visual")
                 .GetComponent<MeshFilter>().sharedMesh).Distinct().Count(), Is.EqualTo(12));
+            var visuals = firstFlightBags.Select(bag => bag.transform.Find("Replaceable Visual")).ToArray();
+            Assert.That(visuals.All(visual =>
+            {
+                var mesh = visual.GetComponent<MeshFilter>().sharedMesh;
+                return mesh.subMeshCount == 1 && mesh.colors32.Length == mesh.vertexCount;
+            }), Is.True);
+            var materials = visuals.SelectMany(visual => visual.GetComponent<MeshRenderer>().sharedMaterials).Distinct().ToArray();
+            Assert.That(materials.Length, Is.EqualTo(1));
+            Assert.That(materials[0].enableInstancing, Is.True);
             Assert.That(firstFlightBags.Where(bag => bag.Weight == BaggageWeight.Heavy)
                 .All(bag => bag.Body.mass == 23f), Is.True);
             Assert.That(firstFlightBags.Where(bag => bag.Weight == BaggageWeight.Light)

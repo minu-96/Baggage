@@ -16,6 +16,7 @@ case "${1:-}" in
         "$unity" "${common[@]}" -nographics -quit -executeMethod Baggage.Editor.BeamLabBuilder.GenerateCore -logFile "$logs/generate.log"
         ;;
     test)
+        export BAGGAGE_PERF_CSV="${BAGGAGE_PERF_CSV:-$logs/performance-editor.csv}"
         for mode in EditMode PlayMode; do
             "$unity" "${common[@]}" -nographics -runTests -testPlatform "$mode" -testFilter 'Baggage.Tests' \
                 -testResults "$logs/$mode.xml" -logFile "$logs/$mode.log"

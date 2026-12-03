@@ -16,13 +16,15 @@ namespace Baggage
         private Rigidbody body;
         private BoxCollider bounds;
         private GameObject hazardMark;
+        private PileField pile;
+        private Bounds settledBounds;
         private double lastSupport = double.NegativeInfinity;
         private float stillSeconds;
 
         public bool HasLighter { get; private set; }
         public bool Settled { get; private set; }
         public event Action<BaggageItem> Retrieved;
-        public Bounds WorldBounds => bounds.bounds;
+        internal Bounds SettledBounds => settledBounds;
         public BaggageWeight Weight => weight;
         public int Id { get; private set; }
         public int DropRound { get; private set; }
@@ -39,6 +41,40 @@ namespace Baggage
         }
 
         private void Awake() => bounds = GetComponent<BoxCollider>();
+
+        internal void TrackRestOn(PileField field)
+        {
+            pile = field;
+            Body.sleepThreshold = 0f;
+            UpdatePile();
+        }
+
+        internal void MarkSleeping()
+        {
+            settledBounds = bounds.bounds;
+            Settled = true;
+            Body.Sleep();
+        }
+
+        private void OnEnable() => UpdatePile();
+
+        private void OnDisable()
+        {
+            if (pile != null)
+                pile.SetLoose(this, false);
+        }
+
+        private void UpdatePile()
+        {
+            if (pile != null)
+                pile.SetLoose(this, isActiveAndEnabled && Motion == BaggageMotion.Loose);
+        }
+
+        private void SetMotion(BaggageMotion motion)
+        {
+            Motion = motion;
+            UpdatePile();
+        }
 
         public void SetHazardMarker(GameObject marker) => hazardMark = marker;
 
@@ -58,6 +94,8 @@ namespace Baggage
                 return;
             bool supported = Time.fixedTimeAsDouble - lastSupport <= Time.fixedDeltaTime * 3;
             Settled = supported && rigidbody.linearVelocity.sqrMagnitude <= speedTolerance * speedTolerance;
+            if (Settled)
+                settledBounds = bounds.bounds;
             stillSeconds = Settled && rigidbody.angularVelocity.sqrMagnitude <= speedTolerance * speedTolerance
                 ? stillSeconds + delta : 0f;
             if (Settled && stillSeconds >= sleepDelay)
@@ -96,7 +134,7 @@ namespace Baggage
             Freeze();
             Body.position = pose.position;
             Body.rotation = pose.rotation;
-            Motion = BaggageMotion.Parked;
+            SetMotion(BaggageMotion.Parked);
         }
 
         public void Take()
@@ -104,7 +142,7 @@ namespace Baggage
             bool retrieved = Motion == BaggageMotion.Stored;
             ClearRest();
             Freeze();
-            Motion = BaggageMotion.Held;
+            SetMotion(BaggageMotion.Held);
             if (retrieved)
                 Retrieved?.Invoke(this);
         }
@@ -131,7 +169,7 @@ namespace Baggage
             Body.linearVelocity = velocity;
             Body.angularVelocity = Vector3.zero;
             Body.WakeUp();
-            Motion = BaggageMotion.Loose;
+            SetMotion(BaggageMotion.Loose);
         }
 
         public bool BeginLoading()
@@ -140,7 +178,7 @@ namespace Baggage
                 return false;
             Freeze();
             Processing = BaggageProcessing.Provisional;
-            Motion = BaggageMotion.Conveying;
+            SetMotion(BaggageMotion.Conveying);
             return true;
         }
 
@@ -156,21 +194,21 @@ namespace Baggage
             Freeze();
             Body.position = pose.position;
             Body.rotation = pose.rotation;
-            Motion = BaggageMotion.Stored;
+            SetMotion(BaggageMotion.Stored);
         }
 
         public void Isolate()
         {
             Freeze();
             Processing = BaggageProcessing.Isolated;
-            Motion = BaggageMotion.Parked;
+            SetMotion(BaggageMotion.Parked);
             gameObject.SetActive(false);
         }
 
         public void CompleteLoading()
         {
             Processing = BaggageProcessing.Loaded;
-            Motion = BaggageMotion.Parked;
+            SetMotion(BaggageMotion.Parked);
             gameObject.SetActive(false);
         }
 

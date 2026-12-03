@@ -1,3 +1,4 @@
+using System.IO;
 using System.Linq;
 using UnityEditor;
 using UnityEngine;
@@ -164,7 +165,7 @@ namespace Baggage.Editor
                     return new CombineInstance { mesh = submesh, transform = Matrix4x4.identity };
                 }).ToArray();
 
-                mesh = new Mesh { name = root.parent.name + " Shell" };
+                mesh = new Mesh { name = Path.GetFileNameWithoutExtension(meshPath) };
                 mesh.CombineMeshes(submeshes, false, false);
                 mesh.RecalculateBounds();
                 AssetDatabase.CreateAsset(mesh, meshPath);

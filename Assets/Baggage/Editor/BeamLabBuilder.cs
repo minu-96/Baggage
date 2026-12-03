@@ -19,6 +19,7 @@ namespace Baggage.Editor
     {
         private const string Generated = "Assets/Baggage/BeamLab";
         private const string ScenePath = Generated + "/BeamLab.unity";
+        private const string PerformanceScene = Generated + "/Performance.unity";
         private const string CoreScene = Generated + "/Core.unity";
         private const string ShiftScene = Generated + "/Shift.unity";
         private const string WorkshopScene = Generated + "/Workshop.unity";
@@ -61,6 +62,9 @@ namespace Baggage.Editor
         {
             GenerateShift();
             GenerateScene(CoreScene, true);
+            OptimizeCoreBags();
+            OptimizeLighterMarker();
+            GenerateScene(PerformanceScene, false);
         }
 
         [MenuItem("BAGGAGE/Open Core")]
@@ -75,7 +79,24 @@ namespace Baggage.Editor
         public static void BuildCoreQuest()
         {
             GenerateCore();
-            BuildApk(CoreScene, "Builds/Quest/BAGGAGE-Core.apk");
+            bool oldTiming = PlayerSettings.enableFrameTimingStats;
+            try
+            {
+                PlayerSettings.enableFrameTimingStats = true;
+                BuildApk(CoreScene, "Builds/Quest/BAGGAGE-Quest.apk", PerformanceScene);
+            }
+            finally
+            {
+                PlayerSettings.enableFrameTimingStats = oldTiming;
+            }
+        }
+
+        [MenuItem("BAGGAGE/Open Performance Lab")]
+        public static void OpenPerformance()
+        {
+            GenerateCore();
+            if (EditorSceneManager.SaveCurrentModifiedScenesIfUserWantsTo())
+                EditorSceneManager.OpenScene(PerformanceScene);
         }
 
         private static void GenerateScene(string path, bool workshop)
@@ -99,7 +120,10 @@ namespace Baggage.Editor
             SceneManager.SetActiveScene(scene);
             try
             {
-                CreateLab(scene, path, workshop);
+                if (path == PerformanceScene)
+                    CreatePerformance(scene);
+                else
+                    CreateLab(scene, path, workshop);
                 RegisterScene(path, workshop);
             }
             finally
@@ -142,7 +166,7 @@ namespace Baggage.Editor
             BuildApk(ScenePath, "Builds/Quest/BAGGAGE-BeamLab.apk");
         }
 
-        private static void BuildApk(string scenePath, string defaultOutput)
+        private static void BuildApk(string scenePath, string defaultOutput, params string[] additionalScenes)
         {
             QuestEnvironment.Validate();
             var output = Environment.GetEnvironmentVariable("BAGGAGE_APK_PATH");
@@ -157,7 +181,7 @@ namespace Baggage.Editor
             EditorUserBuildSettings.buildAppBundle = false;
             var report = BuildPipeline.BuildPlayer(new BuildPlayerOptions
             {
-                scenes = new[] { scenePath },
+                scenes = new[] { scenePath }.Concat(additionalScenes).ToArray(),
                 locationPathName = output,
                 target = BuildTarget.Android,
                 options = BuildOptions.Development | BuildOptions.StrictMode
