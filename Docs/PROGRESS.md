@@ -11,3 +11,5 @@
 - `BeamLab.unity`와 임시 가방 프리팹 2개를 생성했다. 한 손·양손 빔, 프레임률 독립 추종, 점유, 해제·유예, 재파지, 무거운 짐의 던지기 차단과 가벼운 짐의 물리 초기 속도를 구현했다. 랩에서 세 가방을 낙하시켜 투입 상자에 옮겨볼 수 있다.
 - 생성 재실행 후 생성 폴더 파일 22개의 SHA-256이 동일했다. Unity Test Framework에서 EditMode 13개, PlayMode 6개가 통과했다.
 - 오른손 B로 세 가방의 배치와 상호작용 상태를 초기화한다. 코어 로더 기능과 R1~R3는 Phase 2부터 구현한다.
+- Unity Android 빌드에 성공했다. 개발용 APK는 `Builds/Quest/BAGGAGE-BeamLab.apk`에 보관했다. 실제 APK는 62,054,185바이트이며 SHA-256은 `c59e067b414df8e938893890e4fb7c26e048c8984d3e1c69b843c991237dd747`이다.
+- APK v2 서명, Android ARM64, OpenXR 로더 포함 및 Quest 3 매니페스트 대상을 확인했다. ADB에 연결된 기기가 없어 기기 설치·실행, Touch Plus 추적·진동, 조작감, 72fps는 실기기 검증을 기다린다.
