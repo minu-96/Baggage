@@ -28,3 +28,5 @@
 - R1 37개, R2 53개의 고정 낙하를 배치했다. R1에는 위험물이 없고 R2에는 라이터 표시 짐 11개가 있다.
 - 8초 로더 정지 및 역주행, 적발 시 잠정 실적 취소, 격리, 정리 구역 24개와 재획득, 더미 높이 기반 이동 저하, 급여에만 반영되는 이월을 구현했다.
 - Unity EditMode 22개와 PlayMode 19개가 통과했다. 생성기를 재실행해 Shift 씬과 두 편의 시퀀스 에셋이 동일함을 확인했다.
+- Android ARM64 Shift APK를 빌드하고 Quest 3 대상, OpenXR 로더, 기존 Workshop APK와 같은 서명을 확인했다. `Builds/Quest/BAGGAGE-Shift.apk`의 SHA-256은 `22990b67ab65f83d5bd478abda46be6235f190f48bc0416e45de6faf8602a3c8`이다.
+- ADB에 연결된 기기가 없어 이번 APK의 착용 검증과 72fps 측정은 남았다. Phase 5는 R3, 연속 미달과 완주 처리, 임시 가방 확장을 이어간다.
