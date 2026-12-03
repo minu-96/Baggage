@@ -100,6 +100,16 @@ namespace Baggage
                 vignette.EndTunnelingVignette(this);
         }
 
+        public void SetLoadingDistance(float distance, Transform equipment)
+        {
+            Vector3 start = unloading.position;
+            Vector3 axis = Vector3.ProjectOnPlane(loading.position - start, Vector3.up).normalized;
+            Vector3 newStation = start + axis * distance;
+            equipment.position += newStation - loading.position;
+            loading.position = newStation;
+            transform.position = Constrain(transform.position, start, newStation, halfWidth);
+        }
+
         public void ResetPosition()
         {
             transform.position = unloading.position;

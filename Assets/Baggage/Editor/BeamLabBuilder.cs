@@ -19,6 +19,7 @@ namespace Baggage.Editor
     {
         private const string Generated = "Assets/Baggage/BeamLab";
         private const string ScenePath = Generated + "/BeamLab.unity";
+        private const string CoreScene = Generated + "/Core.unity";
         private const string ShiftScene = Generated + "/Shift.unity";
         private const string WorkshopScene = Generated + "/Workshop.unity";
         private const string AndroidId = "com.baggage.prototype";
@@ -53,6 +54,28 @@ namespace Baggage.Editor
         {
             GenerateShift();
             BuildApk(ShiftScene, "Builds/Quest/BAGGAGE-Shift.apk");
+        }
+
+        [MenuItem("BAGGAGE/Generate Core")]
+        public static void GenerateCore()
+        {
+            GenerateShift();
+            GenerateScene(CoreScene, true);
+        }
+
+        [MenuItem("BAGGAGE/Open Core")]
+        public static void OpenCore()
+        {
+            GenerateCore();
+            if (EditorSceneManager.SaveCurrentModifiedScenesIfUserWantsTo())
+                EditorSceneManager.OpenScene(CoreScene);
+        }
+
+        [MenuItem("BAGGAGE/Build Quest Core APK")]
+        public static void BuildCoreQuest()
+        {
+            GenerateCore();
+            BuildApk(CoreScene, "Builds/Quest/BAGGAGE-Core.apk");
         }
 
         private static void GenerateScene(string path, bool workshop)
@@ -172,7 +195,8 @@ namespace Baggage.Editor
             var lightMat = Material("Light Bag", new Color(0.52f, 0.56f, 0.60f));
             var heavyMat = Material("Heavy Bag", new Color(0.27f, 0.30f, 0.35f));
             var beamMat = Material("Beam", Color.white, "Universal Render Pipeline/Particles/Unlit");
-            bool shift = path == ShiftScene;
+            bool core = path == CoreScene;
+            bool shift = core || path == ShiftScene;
             var dropMark = shift ? Material("Drop Shadow", new Color(0.06f, 0.065f, 0.07f)) : amber;
             var room = new GameObject(shift ? "BAGGAGE Shift" : workshop ? "BAGGAGE Workshop" : "Beam Lab");
             if (workshop)
@@ -211,7 +235,7 @@ namespace Baggage.Editor
             if (shift)
             {
                 ConfigureShift(room.transform, beams, right, lightPrefab, heavyPrefab, outlets, cues, source,
-                    workLight, steel, tray, amber);
+                    workLight, steel, tray, amber, settings, core);
             }
             else
             {

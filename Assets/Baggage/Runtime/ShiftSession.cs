@@ -19,6 +19,7 @@ namespace Baggage
         [SerializeField] private FlightBoard board;
         [SerializeField] private BaggageItem lightBag;
         [SerializeField] private BaggageItem heavyBag;
+        [SerializeField] private BaggageItem[] bagVariants;
         [SerializeField] private GameObject lighterMark;
         [SerializeField] private Transform[] outlets;
         [SerializeField] private GameObject[] warnings;
@@ -28,6 +29,8 @@ namespace Baggage
         [SerializeField, Min(0)] private float calibrationSeconds = 15f;
         [SerializeField, Min(0)] private float wagePerKg = 1f;
         [SerializeField, Min(1)] private float displayHz = 72f;
+        [SerializeField, Range(0f, 1f)] private float minimumRoundRate = 0.5f;
+        public const int MaxRounds = 3;
         private BaggageItem[][] pool;
         private AudioClip dropCue;
         private AudioClip siren;
@@ -46,6 +49,7 @@ namespace Baggage
         public ShiftPhase Phase { get; private set; }
         public ShiftLedger Ledger { get; } = new();
         public ShiftSchedule Flight => schedules[scheduleIndex];
+        private int RoundLimit => Mathf.Min(schedules.Length, MaxRounds);
 
         public void ConfigureStage(ShiftSchedule[] flightSchedules, BeamSystem system, BeamHandInput right,
             WorkshopPath route, BeltLoader belt, ShiftZones destinations, PileField field, FlightBoard view)
@@ -73,6 +77,8 @@ namespace Baggage
             calibrationVoice = voice;
         }
 
+        public void ConfigureVariants(BaggageItem[] variants) => bagVariants = variants;
+
         private void Start()
         {
             Application.targetFrameRate = Mathf.RoundToInt(displayHz);
@@ -82,13 +88,18 @@ namespace Baggage
             var staging = new GameObject("Baggage pool");
             staging.transform.SetParent(transform, false);
             staging.SetActive(false);
-            pool = new BaggageItem[schedules.Length][];
-            for (int round = 0; round < schedules.Length; round++)
+            var lightVariants = VariantsFor(BaggageWeight.Light, lightBag);
+            var heavyVariants = VariantsFor(BaggageWeight.Heavy, heavyBag);
+            int lightIndex = 0;
+            int heavyIndex = 0;
+            pool = new BaggageItem[RoundLimit][];
+            for (int round = 0; round < RoundLimit; round++)
             {
                 pool[round] = new BaggageItem[schedules[round].Drops.Length];
                 for (int i = 0; i < pool[round].Length; i++)
                 {
-                    var prefab = schedules[round].Drops[i].Weight == BaggageWeight.Heavy ? heavyBag : lightBag;
+                    var prefab = schedules[round].Drops[i].Weight == BaggageWeight.Heavy
+                        ? heavyVariants[heavyIndex++ % heavyVariants.Count] : lightVariants[lightIndex++ % lightVariants.Count];
                     var item = Instantiate(prefab, staging.transform);
                     var mark = Instantiate(lighterMark, item.transform);
                     var collider = item.GetComponent<BoxCollider>();
@@ -113,6 +124,18 @@ namespace Baggage
 #endif
         }
 
+        private List<BaggageItem> VariantsFor(BaggageWeight weight, BaggageItem fallback)
+        {
+            var variants = new List<BaggageItem>();
+            if (bagVariants != null)
+                foreach (var variant in bagVariants)
+                    if (variant != null && variant.Weight == weight)
+                        variants.Add(variant);
+            if (variants.Count == 0)
+                variants.Add(fallback);
+            return variants;
+        }
+
         private void Update()
         {
             double now = Time.unscaledTimeAsDouble;
@@ -124,6 +147,7 @@ namespace Baggage
         public void ResetSession(double now)
         {
             beams.ResetGrips();
+            path.SetLoadingDistance(schedules[0].WorkDistance, loader.transform);
             path.ResetPosition();
             zones.ClearStorage();
             zones.SetIsolationWindow(double.PositiveInfinity, double.PositiveInfinity);
@@ -177,11 +201,12 @@ namespace Baggage
                     case ShiftPhase.DoorClose:
                         SpawnDue(Flight.WorkSeconds);
                         loader.SettleDeparture();
+                        Ledger.SettleRound(minimumRoundRate, RoundLimit);
                         ClearWarnings();
                         SetPhase(ShiftPhase.Settlement, boundary + Flight.SettlementSeconds);
                         break;
                     case ShiftPhase.Settlement:
-                        if (scheduleIndex + 1 < schedules.Length)
+                        if (Ledger.EndReason == ShiftEndReason.InProgress)
                             SetPhase(ShiftPhase.Waiting, boundary + Flight.WaitingSeconds);
                         else
                             SetPhase(ShiftPhase.Finished, double.PositiveInfinity);
@@ -218,6 +243,7 @@ namespace Baggage
         private void Assign(double now)
         {
             Ledger.BeginRound(scheduleIndex + 1);
+            path.SetLoadingDistance(Flight.WorkDistance, loader.transform);
             nextDrop = 0;
             warnedIndex = -1;
             workStarts = now + Flight.AssignmentSeconds;

@@ -69,7 +69,7 @@ namespace Baggage
             if (settling)
             {
                 string footer = phase == ShiftPhase.Waiting ? "Move loose bags to storage." :
-                    phase == ShiftPhase.Finished ? $"TOTAL PAY  {ledger.TotalMass * rate:0}   /   Press B to restart" : "";
+                    phase == ShiftPhase.Finished ? EndSummary(ledger, rate) : "";
                 results.text = $"FLIGHT {ledger.Round}\nPROCESSING  {ledger.Rate:P0}   PAY  {ledger.RoundMass * rate:0}\n{footer}";
             }
 
@@ -81,6 +81,12 @@ namespace Baggage
             tutorialArrows[0].SetActive(ledger.Round == 1 && work && elapsed < 10);
             tutorialArrows[1].SetActive(ledger.Round == 1 && work && elapsed >= 10 && elapsed < 20);
             tutorialArrows[2].SetActive(ledger.Round == 1 && work && elapsed >= 40 && elapsed < 45);
+        }
+
+        private static string EndSummary(ShiftLedger ledger, float rate)
+        {
+            string reason = ledger.EndReason == ShiftEndReason.ConsecutiveShortfall ? "BELOW TARGET TWICE" : "COMPLETED";
+            return $"REACHED R{ledger.Round}  {reason}\nTOTAL PAY  {ledger.TotalMass * rate:0}  /  B TO RESTART";
         }
 
         private static string TutorialHint(double elapsed)

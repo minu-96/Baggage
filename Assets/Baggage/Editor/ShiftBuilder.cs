@@ -8,7 +8,7 @@ namespace Baggage.Editor
     {
         private static void ConfigureShift(Transform room, BeamSystem beams, BeamHandInput right,
             GameObject lightPrefab, GameObject heavyPrefab, Transform[] outlets, GameObject[] warnings,
-            AudioSource cueSource, Light workLight, Material steel, Material deck, Material amber)
+            AudioSource cueSource, Light workLight, Material steel, Material deck, Material amber, BeamTuning tuning, bool core)
         {
             var equipment = ConfigureWorkshop(room, beams, steel, deck);
             var pile = room.gameObject.AddComponent<PileField>();
@@ -20,10 +20,20 @@ namespace Baggage.Editor
             alarm.spatialBlend = 0.65f;
             var voice = AssetDatabase.LoadAssetAtPath<AudioClip>(Generated + "/Calibration.aiff");
             var session = room.gameObject.AddComponent<ShiftSession>();
-            session.ConfigureStage(new[] { FirstFlight(), SecondFlight() }, beams, right,
+            var flights = core ? new[] { FirstFlight(), SecondFlight(), ThirdFlight() } : new[] { FirstFlight(), SecondFlight() };
+            session.ConfigureStage(flights, beams, right,
                 equipment.Route, equipment.Loader, zones, pile, view);
             session.ConfigureDrops(lightPrefab.GetComponent<BaggageItem>(), heavyPrefab.GetComponent<BaggageItem>(),
                 LighterMarker(amber, steel), outlets, warnings, cueSource, alarm, voice);
+            if (core)
+            {
+                session.ConfigureVariants(CoreBags(tuning, steel));
+                var loadingStation = room.Find("Loading station");
+                var marker = Material("Path Marking", new Color(0.94f, 0.67f, 0.22f));
+                foreach (float side in new[] { -0.35f, 0.35f })
+                    Box(loadingStation, "Loading bay marking", new Vector3(0.13f, 0.007f, side),
+                        new Vector3(0.35f, 0.01f, 0.07f), marker, false);
+            }
         }
 
         private static ShiftZones AddZones(Transform room, Transform beltRig, BeamSystem beams, Material steel, Material amber)
@@ -141,7 +151,18 @@ namespace Baggage.Editor
             new[] { 5, 9, 14, 19, 24, 29, 34, 39, 44, 49, 53 },
             new[] { 3, 9, 12, 17, 24, 26, 31, 35, 41, 46, 51 });
 
-        private static ShiftSchedule Schedule(string flight, int departure, float[] times, int[] heavy, int[] hazards)
+        private static ShiftSchedule ThirdFlight() => Schedule("JL0954", 10 * 60 + 17,
+            new float[] { 2.1f, 4.85f, 7.6f, 10.35f, 13.1f, 15.85f, 18.6f, 21.35f, 24.1f, 26.85f, 29.6f, 32.35f,
+                35.1f, 37.85f, 40.6f, 43.35f, 46.1f, 48.85f, 51.6f, 54.35f, 57.1f, 59.85f, 62.6f, 65.35f,
+                68.1f, 70.85f, 73.6f, 76.35f, 79.1f, 81.85f, 84.6f, 87.35f, 90.1f, 92.85f, 95.6f, 98.35f,
+                101.1f, 103.85f, 106.6f, 109.35f, 111f, 113.3f, 115.6f, 117.9f, 120.2f, 122.5f, 124.8f,
+                127.1f, 129.4f, 131.7f, 134f, 136.3f, 138.6f },
+            new[] { 4, 7, 13, 18, 22, 28, 33, 37, 43, 47, 51 },
+            new[] { 2, 7, 12, 16, 22, 27, 32, 38, 42, 47, 52 },
+            workSeconds: 170, workDistance: 3.5f);
+
+        private static ShiftSchedule Schedule(string flight, int departure, float[] times, int[] heavy, int[] hazards,
+            float workSeconds = 180, float workDistance = 3f)
         {
             string path = $"{Generated}/{flight}.asset";
             var existing = AssetDatabase.LoadAssetAtPath<ShiftSchedule>(path);
@@ -163,7 +184,7 @@ namespace Baggage.Editor
             }
 
             var schedule = ScriptableObject.CreateInstance<ShiftSchedule>();
-            schedule.Configure(flight, departure, drops);
+            schedule.Configure(flight, departure, drops, workSeconds, workDistance);
             AssetDatabase.CreateAsset(schedule, path);
             return schedule;
         }

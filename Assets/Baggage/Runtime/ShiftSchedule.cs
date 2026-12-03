@@ -20,6 +20,7 @@ namespace Baggage
     {
         [field: SerializeField] public string Flight { get; private set; }
         [field: SerializeField, Range(0, 1439)] public int DepartureMinute { get; private set; }
+        [field: SerializeField, Min(1)] public float WorkDistance { get; private set; } = 3f;
         [field: SerializeField, Min(1)] public float WorkSeconds { get; private set; } = 180;
         [field: SerializeField, Min(0)] public float FinalCallLead { get; private set; } = 60;
         [field: SerializeField, Min(0)] public float DoorCloseLead { get; private set; } = 30;
@@ -30,11 +31,14 @@ namespace Baggage
         [field: SerializeField, Min(0)] public float WarningSeconds { get; private set; } = 0.7f;
         [field: SerializeField] public ScheduledBag[] Drops { get; private set; }
 
-        public void Configure(string flight, int departureMinute, ScheduledBag[] drops)
+        public void Configure(string flight, int departureMinute, ScheduledBag[] drops,
+            float workSeconds = 180, float workDistance = 3f)
         {
             Flight = flight;
             DepartureMinute = departureMinute;
             Drops = drops;
+            WorkSeconds = workSeconds;
+            WorkDistance = workDistance;
         }
 
         public ShiftPhase DuringWork(double elapsed)

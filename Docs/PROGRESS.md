@@ -30,3 +30,9 @@
 - Unity EditMode 22개와 PlayMode 19개가 통과했다. 생성기를 재실행해 Shift 씬과 두 편의 시퀀스 에셋이 동일함을 확인했다.
 - Android ARM64 Shift APK를 빌드하고 Quest 3 대상, OpenXR 로더, 기존 Workshop APK와 같은 서명을 확인했다. `Builds/Quest/BAGGAGE-Shift.apk`의 SHA-256은 `22990b67ab65f83d5bd478abda46be6235f190f48bc0416e45de6faf8602a3c8`이다.
 - ADB에 연결된 기기가 없어 이번 APK의 착용 검증과 72fps 측정은 남았다. Phase 5는 R3, 연속 미달과 완주 처리, 임시 가방 확장을 이어간다.
+
+## Phase 5
+
+- Core 씬에서 R1~R3 고정 시퀀스, 3.5m의 R3 작업 동선과 고정 낙하 53개를 연결했다. 가벼운 짐 6종과 무거운 짐 6종의 임시 프리팹을 풀링에 연결했다.
+- 50% 미만 2연속 종료와 R3 완주, 남은 짐 보존, 누적 급여 게시판과 전면 재시작을 연결했다.
+- EditMode 27개와 PlayMode 21개가 통과했다. 씬·R3 시퀀스·수하물 프리팹과 메시 파일 50개의 체크섬은 재생성 후 같았다.

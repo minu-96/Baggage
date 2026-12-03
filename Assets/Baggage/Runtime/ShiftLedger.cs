@@ -2,9 +2,14 @@ using System.Collections.Generic;
 
 namespace Baggage
 {
+    public enum ShiftEndReason { InProgress, Completed, ConsecutiveShortfall }
+
     public sealed class ShiftLedger
     {
         private readonly Dictionary<int, (bool final, int origin, float mass)> entries = new();
+        private int lastSettledRound;
+        public ShiftEndReason EndReason { get; private set; }
+        public int ConsecutiveShortfalls { get; private set; }
         public int Round { get; private set; }
         public int Dropped { get; private set; }
         public int Processed { get; private set; }
@@ -56,10 +61,25 @@ namespace Baggage
                 Processed += mass > 0 ? 1 : -1;
         }
 
+        public void SettleRound(float minimumRate, int maximumRounds)
+        {
+            if (Round <= lastSettledRound || EndReason != ShiftEndReason.InProgress)
+                return;
+            lastSettledRound = Round;
+            ConsecutiveShortfalls = Rate < minimumRate ? ConsecutiveShortfalls + 1 : 0;
+            if (ConsecutiveShortfalls >= 2)
+                EndReason = ShiftEndReason.ConsecutiveShortfall;
+            else if (Round >= maximumRounds)
+                EndReason = ShiftEndReason.Completed;
+        }
+
         public void Reset()
         {
             entries.Clear();
             TotalMass = 0;
+            lastSettledRound = 0;
+            ConsecutiveShortfalls = 0;
+            EndReason = ShiftEndReason.InProgress;
             BeginRound(0);
         }
     }
