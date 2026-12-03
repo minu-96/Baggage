@@ -36,3 +36,5 @@
 - Core 씬에서 R1~R3 고정 시퀀스, 3.5m의 R3 작업 동선과 고정 낙하 53개를 연결했다. 가벼운 짐 6종과 무거운 짐 6종의 임시 프리팹을 풀링에 연결했다.
 - 50% 미만 2연속 종료와 R3 완주, 남은 짐 보존, 누적 급여 게시판과 전면 재시작을 연결했다.
 - EditMode 27개와 PlayMode 21개가 통과했다. 씬·R3 시퀀스·수하물 프리팹과 메시 파일 50개의 체크섬은 재생성 후 같았다.
+- Android ARM64 Core APK의 Quest 3 대상, OpenXR 로더 및 직전 Shift APK와의 서명 일치를 확인했다. `Builds/Quest/BAGGAGE-Core.apk`의 SHA-256은 `b485e3f61e97b54e1a462f92d2fe0fcab1464d328acd17dd4df0f5f65ef86754`이다.
+- ADB에 연결된 Quest가 없어 착용 검증과 72fps·누적 더미 부하 측정은 Phase 6에 남았다.
