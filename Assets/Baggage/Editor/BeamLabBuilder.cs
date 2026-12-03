@@ -15,10 +15,11 @@ using UnityEngine.XR.Interaction.Toolkit.Locomotion.Comfort;
 
 namespace Baggage.Editor
 {
-    public static class BeamLabBuilder
+    public static partial class BeamLabBuilder
     {
         private const string Generated = "Assets/Baggage/BeamLab";
         private const string ScenePath = Generated + "/BeamLab.unity";
+        private const string ShiftScene = Generated + "/Shift.unity";
         private const string WorkshopScene = Generated + "/Workshop.unity";
         private const string AndroidId = "com.baggage.prototype";
 
@@ -30,6 +31,28 @@ namespace Baggage.Editor
         {
             Generate();
             GenerateScene(WorkshopScene, true);
+        }
+
+        [MenuItem("BAGGAGE/Generate Shift")]
+        public static void GenerateShift()
+        {
+            GenerateWorkshop();
+            GenerateScene(ShiftScene, true);
+        }
+
+        [MenuItem("BAGGAGE/Open Shift")]
+        public static void OpenShift()
+        {
+            GenerateShift();
+            if (EditorSceneManager.SaveCurrentModifiedScenesIfUserWantsTo())
+                EditorSceneManager.OpenScene(ShiftScene);
+        }
+
+        [MenuItem("BAGGAGE/Build Quest Shift APK")]
+        public static void BuildShiftQuest()
+        {
+            GenerateShift();
+            BuildApk(ShiftScene, "Builds/Quest/BAGGAGE-Shift.apk");
         }
 
         private static void GenerateScene(string path, bool workshop)
@@ -149,12 +172,14 @@ namespace Baggage.Editor
             var lightMat = Material("Light Bag", new Color(0.52f, 0.56f, 0.60f));
             var heavyMat = Material("Heavy Bag", new Color(0.27f, 0.30f, 0.35f));
             var beamMat = Material("Beam", Color.white, "Universal Render Pipeline/Particles/Unlit");
-            var room = new GameObject(workshop ? "BAGGAGE Workshop" : "Beam Lab");
+            bool shift = path == ShiftScene;
+            var dropMark = shift ? Material("Drop Shadow", new Color(0.06f, 0.065f, 0.07f)) : amber;
+            var room = new GameObject(shift ? "BAGGAGE Shift" : workshop ? "BAGGAGE Workshop" : "Beam Lab");
             if (workshop)
-                CreateWorkshopRoom(room.transform, concrete, steel);
+                CreateWorkshopRoom(room.transform, concrete, steel, shift);
             else
                 CreateRoom(room.transform, concrete, steel, tray);
-            CreateLighting();
+            var workLight = CreateLighting();
             var beams = CreateRig(settings, beamMat, workshop, out var right);
 
             var lightPrefab = BagPrefab(BaggageWeight.Light, new Vector3(0.21f, 0.19f, 0.23f), lightMat, steel, settings);
@@ -163,14 +188,16 @@ namespace Baggage.Editor
             var outlets = new Transform[bags.Length];
             var cues = new GameObject[bags.Length];
             var chute = Child(room.transform, "Chute", Vector3.zero);
-            Box(chute, "Overhead chute", new Vector3(-0.20f, 2.28f, 0.84f), new Vector3(1.23f, 0.16f, 0.43f), steel);
+            Box(chute, "Overhead chute", new Vector3(-0.20f, shift ? 2.43f : 2.28f, 0.84f), new Vector3(1.23f, 0.16f, 0.43f), steel);
             var dropX = new[] { -0.62f, -0.30f, 0.12f };
             for (int index = 0; index < bags.Length; index++)
             {
-                outlets[index] = Child(chute, $"Outlet {index + 1}", new Vector3(dropX[index], 2.04f, 0.84f));
-                cues[index] = Box(outlets[index], "Drop indicator", new Vector3(0f, 0.12f, -0.21f),
-                    new Vector3(0.16f, 0.025f, 0.025f), amber, false);
+                outlets[index] = Child(chute, $"Outlet {index + 1}", new Vector3(dropX[index], shift ? 2.2f : 2.04f, 0.84f));
+                cues[index] = Box(outlets[index], "Drop indicator", shift ? new Vector3(0f, -2.185f, 0f) : new Vector3(0f, 0.12f, -0.21f),
+                    shift ? new Vector3(0.24f, 0.006f, 0.22f) : new Vector3(0.16f, 0.025f, 0.025f), dropMark, false);
                 cues[index].SetActive(false);
+                if (shift)
+                    continue;
                 var prefab = index == bags.Length - 1 ? heavyPrefab : lightPrefab;
                 var instance = (GameObject)PrefabUtility.InstantiatePrefab(prefab, chute);
                 instance.name = $"{prefab.name} {index + 1}";
@@ -181,10 +208,21 @@ namespace Baggage.Editor
             var source = Child(room.transform, "Chute audio", Vector3.zero).gameObject.AddComponent<AudioSource>();
             source.playOnAwake = false;
             source.spatialBlend = 1f;
-            var lab = room.AddComponent<BeamLab>();
-            lab.Configure(beams, right, bags, outlets, cues, source);
-            if (workshop)
-                ConfigureWorkshop(room.transform, beams, lab, steel, tray);
+            if (shift)
+            {
+                ConfigureShift(room.transform, beams, right, lightPrefab, heavyPrefab, outlets, cues, source,
+                    workLight, steel, tray, amber);
+            }
+            else
+            {
+                var lab = room.AddComponent<BeamLab>();
+                lab.Configure(beams, right, bags, outlets, cues, source);
+                if (workshop)
+                {
+                    var equipment = ConfigureWorkshop(room.transform, beams, steel, tray);
+                    lab.ConfigureWorkshop(equipment.Route, equipment.Loader);
+                }
+            }
 
             if (!EditorSceneManager.SaveScene(scene, path))
                 throw new IOException($"Could not save {path}.");
@@ -223,13 +261,14 @@ namespace Baggage.Editor
                 "Drop a bag into the tray. Press B to restart.";
         }
 
-        private static void CreateLighting()
+        private static Light CreateLighting()
         {
             var light = new GameObject("Work light").AddComponent<Light>();
             light.type = LightType.Directional;
             light.intensity = 1.25f;
             light.transform.rotation = Quaternion.Euler(55f, -24f, 0f);
             RenderSettings.ambientLight = new Color(0.53f, 0.56f, 0.60f);
+            return light;
         }
 
         private static BeamSystem CreateRig(BeamTuning settings, Material beamMat, bool workshop, out BeamHandInput right)
@@ -322,17 +361,23 @@ namespace Baggage.Editor
             return shape;
         }
 
-        private static void CreateWorkshopRoom(Transform room, Material concrete, Material steel)
+        private static void CreateWorkshopRoom(Transform room, Material concrete, Material steel, bool shift)
         {
             Box(room, "Floor", new Vector3(1.40f, -0.075f, 0.85f), new Vector3(6.6f, 0.15f, 5.9f), concrete);
             Box(room, "Cargo wall", new Vector3(1.40f, 1.5f, 3.43f), new Vector3(6.6f, 3f, 0.14f), steel);
-            Box(room, "Catch bench", new Vector3(-0.25f, 0.75f, 0.91f), new Vector3(1.29f, 0.13f, 0.62f), concrete);
-            Box(room, "Bench support", new Vector3(-0.25f, 0.34f, 0.91f), new Vector3(1.13f, 0.67f, 0.43f), steel);
+            if (!shift)
+            {
+                Box(room, "Catch bench", new Vector3(-0.25f, 0.75f, 0.91f), new Vector3(1.29f, 0.13f, 0.62f), concrete);
+                Box(room, "Bench support", new Vector3(-0.25f, 0.34f, 0.91f), new Vector3(1.13f, 0.67f, 0.43f), steel);
+            }
             var marker = Material("Path Marking", new Color(0.94f, 0.67f, 0.22f));
             for (int i = 1; i <= 6; i++)
                 foreach (float side in new[] { -0.49f, 0.49f })
                     Box(room, "Route stripe", new Vector3(i * 0.51f, 0.004f, side),
                         new Vector3(0.24f, 0.008f, 0.055f), marker, false);
+
+            if (shift)
+                return;
 
             var board = WorldText(room, "Workshop instructions", new Vector3(-1.07f, 1.77f, 1.65f), 1.65f, 0.30f);
             board.text = "<size=140%>BAGGAGE  /  LOADING BAY</size>\n" +
@@ -353,7 +398,8 @@ namespace Baggage.Editor
             return text;
         }
 
-        private static void ConfigureWorkshop(Transform room, BeamSystem beams, BeamLab lab, Material steel, Material deck)
+        private static (WorkshopPath Route, BeltLoader Loader, Transform Rig, Transform Belt) ConfigureWorkshop(
+            Transform room, BeamSystem beams, Material steel, Material deck)
         {
             var start = Child(room, "Unloading station", Vector3.zero);
             var end = Child(room, "Loading station", new Vector3(3f, 0f, 0f));
@@ -398,7 +444,7 @@ namespace Baggage.Editor
             tally.text = "LOADED  0";
             var loader = rig.gameObject.AddComponent<BeltLoader>();
             loader.Configure(beams, intake, exit, ready, busy, tally);
-            lab.ConfigureWorkshop(path, loader);
+            return (path, loader, rig, incline);
         }
 
         private static GameObject BagPrefab(BaggageWeight weight, Vector3 size, Material shell, Material trim, BeamTuning tuning)

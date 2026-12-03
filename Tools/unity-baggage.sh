@@ -13,7 +13,7 @@ case "${1:-}" in
         "$unity" "${common[@]}" -nographics -quit -executeMethod Baggage.Editor.QuestEnvironment.Validate -logFile "$logs/validate.log"
         ;;
     generate)
-        "$unity" "${common[@]}" -nographics -quit -executeMethod Baggage.Editor.BeamLabBuilder.GenerateWorkshop -logFile "$logs/generate.log"
+        "$unity" "${common[@]}" -nographics -quit -executeMethod Baggage.Editor.BeamLabBuilder.GenerateShift -logFile "$logs/generate.log"
         ;;
     test)
         for mode in EditMode PlayMode; do
@@ -22,7 +22,7 @@ case "${1:-}" in
         done
         ;;
     apk)
-        "$unity" "${common[@]}" -nographics -quit -buildTarget Android -executeMethod Baggage.Editor.BeamLabBuilder.BuildWorkshopQuest -logFile "$logs/apk.log"
+        "$unity" "${common[@]}" -nographics -quit -buildTarget Android -executeMethod Baggage.Editor.BeamLabBuilder.BuildShiftQuest -logFile "$logs/apk.log"
         ;;
     *)
         echo "Usage: $0 {validate|generate|test|apk}" >&2

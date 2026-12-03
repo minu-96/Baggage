@@ -1,0 +1,290 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 238dae35084554410bed07a570c89dcc, type: 3}
+  m_Name: OZ0341
+  m_EditorClassIdentifier: Baggage.Runtime::Baggage.ShiftSchedule
+  <Flight>k__BackingField: OZ0341
+  <DepartureMinute>k__BackingField: 588
+  <WorkSeconds>k__BackingField: 180
+  <FinalCallLead>k__BackingField: 60
+  <DoorCloseLead>k__BackingField: 30
+  <AssignmentSeconds>k__BackingField: 3
+  <SettlementSeconds>k__BackingField: 5
+  <WaitingSeconds>k__BackingField: 20
+  <ClockScale>k__BackingField: 7
+  <WarningSeconds>k__BackingField: 0.7
+  <Drops>k__BackingField:
+  - Seconds: 2.3
+    Weight: 0
+    HasLighter: 0
+    Outlet: 1
+    Yaw: 28
+  - Seconds: 5.3
+    Weight: 0
+    HasLighter: 0
+    Outlet: 0
+    Yaw: 171
+  - Seconds: 8.3
+    Weight: 0
+    HasLighter: 1
+    Outlet: 2
+    Yaw: -33
+  - Seconds: 11.3
+    Weight: 0
+    HasLighter: 0
+    Outlet: 0
+    Yaw: 97
+  - Seconds: 14.3
+    Weight: 1
+    HasLighter: 0
+    Outlet: 1
+    Yaw: 5
+  - Seconds: 17.3
+    Weight: 0
+    HasLighter: 0
+    Outlet: 2
+    Yaw: -120
+  - Seconds: 20.3
+    Weight: 0
+    HasLighter: 0
+    Outlet: 1
+    Yaw: 58
+  - Seconds: 23.3
+    Weight: 0
+    HasLighter: 0
+    Outlet: 2
+    Yaw: -160
+  - Seconds: 26.3
+    Weight: 1
+    HasLighter: 1
+    Outlet: 0
+    Yaw: 12
+  - Seconds: 29.3
+    Weight: 0
+    HasLighter: 0
+    Outlet: 1
+    Yaw: 112
+  - Seconds: 32.3
+    Weight: 0
+    HasLighter: 0
+    Outlet: 0
+    Yaw: 184
+  - Seconds: 35.3
+    Weight: 0
+    HasLighter: 1
+    Outlet: 2
+    Yaw: 28
+  - Seconds: 38.3
+    Weight: 0
+    HasLighter: 0
+    Outlet: 0
+    Yaw: 171
+  - Seconds: 41.3
+    Weight: 1
+    HasLighter: 0
+    Outlet: 1
+    Yaw: -33
+  - Seconds: 44.3
+    Weight: 0
+    HasLighter: 0
+    Outlet: 2
+    Yaw: 97
+  - Seconds: 47.3
+    Weight: 0
+    HasLighter: 0
+    Outlet: 1
+    Yaw: 5
+  - Seconds: 50.3
+    Weight: 0
+    HasLighter: 1
+    Outlet: 2
+    Yaw: -120
+  - Seconds: 53.3
+    Weight: 0
+    HasLighter: 0
+    Outlet: 0
+    Yaw: 58
+  - Seconds: 56.3
+    Weight: 1
+    HasLighter: 0
+    Outlet: 1
+    Yaw: -160
+  - Seconds: 59.3
+    Weight: 0
+    HasLighter: 0
+    Outlet: 0
+    Yaw: 12
+  - Seconds: 62.3
+    Weight: 0
+    HasLighter: 0
+    Outlet: 2
+    Yaw: 112
+  - Seconds: 65.3
+    Weight: 0
+    HasLighter: 0
+    Outlet: 0
+    Yaw: 184
+  - Seconds: 68.3
+    Weight: 0
+    HasLighter: 0
+    Outlet: 1
+    Yaw: 28
+  - Seconds: 71.3
+    Weight: 1
+    HasLighter: 1
+    Outlet: 2
+    Yaw: 171
+  - Seconds: 74.3
+    Weight: 0
+    HasLighter: 0
+    Outlet: 1
+    Yaw: -33
+  - Seconds: 77.3
+    Weight: 0
+    HasLighter: 1
+    Outlet: 2
+    Yaw: 97
+  - Seconds: 80.3
+    Weight: 0
+    HasLighter: 0
+    Outlet: 0
+    Yaw: 5
+  - Seconds: 83.3
+    Weight: 0
+    HasLighter: 0
+    Outlet: 1
+    Yaw: -120
+  - Seconds: 86.3
+    Weight: 1
+    HasLighter: 0
+    Outlet: 0
+    Yaw: 58
+  - Seconds: 89.3
+    Weight: 0
+    HasLighter: 0
+    Outlet: 2
+    Yaw: -160
+  - Seconds: 92.3
+    Weight: 0
+    HasLighter: 1
+    Outlet: 0
+    Yaw: 12
+  - Seconds: 95.3
+    Weight: 0
+    HasLighter: 0
+    Outlet: 1
+    Yaw: 112
+  - Seconds: 98.3
+    Weight: 0
+    HasLighter: 0
+    Outlet: 2
+    Yaw: 184
+  - Seconds: 101.3
+    Weight: 1
+    HasLighter: 0
+    Outlet: 1
+    Yaw: 28
+  - Seconds: 104.3
+    Weight: 0
+    HasLighter: 1
+    Outlet: 2
+    Yaw: 171
+  - Seconds: 107.3
+    Weight: 0
+    HasLighter: 0
+    Outlet: 0
+    Yaw: -33
+  - Seconds: 110.3
+    Weight: 0
+    HasLighter: 0
+    Outlet: 1
+    Yaw: 97
+  - Seconds: 113.3
+    Weight: 0
+    HasLighter: 0
+    Outlet: 0
+    Yaw: 5
+  - Seconds: 116.3
+    Weight: 1
+    HasLighter: 0
+    Outlet: 2
+    Yaw: -120
+  - Seconds: 119.3
+    Weight: 0
+    HasLighter: 0
+    Outlet: 0
+    Yaw: 58
+  - Seconds: 120.9
+    Weight: 0
+    HasLighter: 1
+    Outlet: 1
+    Yaw: -160
+  - Seconds: 123.2
+    Weight: 0
+    HasLighter: 0
+    Outlet: 2
+    Yaw: 12
+  - Seconds: 125.5
+    Weight: 0
+    HasLighter: 0
+    Outlet: 1
+    Yaw: 112
+  - Seconds: 127.8
+    Weight: 1
+    HasLighter: 0
+    Outlet: 2
+    Yaw: 184
+  - Seconds: 130.1
+    Weight: 0
+    HasLighter: 0
+    Outlet: 0
+    Yaw: 28
+  - Seconds: 132.4
+    Weight: 0
+    HasLighter: 1
+    Outlet: 1
+    Yaw: 171
+  - Seconds: 134.7
+    Weight: 0
+    HasLighter: 0
+    Outlet: 0
+    Yaw: -33
+  - Seconds: 137
+    Weight: 0
+    HasLighter: 0
+    Outlet: 2
+    Yaw: 97
+  - Seconds: 139.3
+    Weight: 1
+    HasLighter: 0
+    Outlet: 0
+    Yaw: 5
+  - Seconds: 141.6
+    Weight: 0
+    HasLighter: 0
+    Outlet: 1
+    Yaw: -120
+  - Seconds: 143.9
+    Weight: 0
+    HasLighter: 1
+    Outlet: 2
+    Yaw: 58
+  - Seconds: 146.2
+    Weight: 0
+    HasLighter: 0
+    Outlet: 1
+    Yaw: -160
+  - Seconds: 148.5
+    Weight: 1
+    HasLighter: 0
+    Outlet: 2
+    Yaw: 12

@@ -18,6 +18,14 @@ namespace Baggage
         [SerializeField, Range(0f, 1f)] private float strongAperture = 0.66f;
         [SerializeField] private InputAction move;
         [SerializeField] private InputAction comfort;
+        [SerializeField] private PileField pile;
+        [SerializeField, Min(0)] private float heightPenalty = 0.8f;
+        [SerializeField, Range(0, 1)] private float minSpeedRatio = 0.4f;
+        [SerializeField, Min(0)] private float speedTransition = 0.3f;
+        private float movementSpeed;
+        private float transitionFrom;
+        private float transitionTarget;
+        private float elapsedTransition;
         private bool moving;
 
         public VignetteParameters vignetteParameters { get; } = new VignetteParameters();
@@ -32,8 +40,11 @@ namespace Baggage
             comfort = new InputAction("Change Vignette", InputActionType.Button, "<XRController>{LeftHand}/thumbstickClicked");
         }
 
+        public void SetPileField(PileField field) => pile = field;
+
         private void OnEnable()
         {
+            movementSpeed = transitionFrom = transitionTarget = speed;
             move.Enable();
             comfort.Enable();
         }
@@ -58,7 +69,19 @@ namespace Baggage
                 if (forward.sqrMagnitude < 0.01f)
                     forward = (loading.position - unloading.position).normalized;
                 Vector3 right = Vector3.Cross(Vector3.up, forward);
-                Vector3 next = before + (right * stick.x + forward * stick.y).normalized * (speed * Time.deltaTime);
+                Vector3 direction = (right * stick.x + forward * stick.y).normalized;
+                float height = pile != null ? pile.HeightToward(head.position, direction) : 0f;
+                float target = SpeedForHeight(speed, height, heightPenalty, minSpeedRatio);
+                if (Mathf.Abs(transitionTarget - target) > 0.01f)
+                {
+                    transitionFrom = movementSpeed;
+                    transitionTarget = target;
+                    elapsedTransition = 0f;
+                }
+                elapsedTransition += Time.deltaTime;
+                movementSpeed = Mathf.Lerp(transitionFrom, transitionTarget,
+                    speedTransition > 0 ? elapsedTransition / speedTransition : 1f);
+                Vector3 next = before + direction * (movementSpeed * Time.deltaTime);
                 transform.position = Constrain(next, unloading.position, loading.position, halfWidth);
             }
 
@@ -80,8 +103,12 @@ namespace Baggage
         public void ResetPosition()
         {
             transform.position = unloading.position;
+            movementSpeed = transitionFrom = transitionTarget = speed;
             SetVignette(false);
         }
+
+        public static float SpeedForHeight(float baseSpeed, float height, float penalty, float minimum) =>
+            baseSpeed * Mathf.Max(minimum, 1f - penalty * Mathf.Max(0f, height));
 
         public static Vector3 Constrain(Vector3 desired, Vector3 start, Vector3 end, float width)
         {

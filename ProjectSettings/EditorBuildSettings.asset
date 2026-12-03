@@ -6,6 +6,9 @@ EditorBuildSettings:
   serializedVersion: 2
   m_Scenes:
   - enabled: 1
+    path: Assets/Baggage/BeamLab/Shift.unity
+    guid: b239b8cbc61724fbfaec2080b8b773f2
+  - enabled: 1
     path: Assets/Baggage/BeamLab/Workshop.unity
     guid: 37006ebd091244913b0314a1cadb0c83
   - enabled: 1

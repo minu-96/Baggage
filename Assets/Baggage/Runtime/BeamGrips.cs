@@ -56,6 +56,7 @@ namespace Baggage
             public BaggageItem Item;
             public Vector3 Offset;
             public Quaternion Rotation;
+            public bool WaitingForTrigger;
         }
 
         private struct HeavyLatch
@@ -78,15 +79,18 @@ namespace Baggage
         private Quaternion heavyRotationOffset;
         private Vector3 heavyOffset;
         private float spacing;
+        private bool waitingForBothTriggers;
 
         public event Action<int> Warn;
         public event Action<BeamRelease> Released;
+        public Func<BeamRelease, bool> RetainRelease { get; set; }
 
         public BeamGrips(BeamTuning tuning) => this.tuning = tuning;
 
         public BaggageItem Occupied(int hand) => heavy != null ? heavy : light[hand].Item;
         public bool ActivelyHolding(int hand) =>
-            heavy != null ? heavyRelease.State == HeavyGripState.BothHands : light[hand].Item != null;
+            heavy != null ? !waitingForBothTriggers && heavyRelease.State == HeavyGripState.BothHands :
+                light[hand].Item != null && !light[hand].WaitingForTrigger;
 
         public bool TryGetStrain(int hand, out Vector3 contact, out float amplitude)
         {
@@ -123,6 +127,15 @@ namespace Baggage
 
                 if (light[index].Item == null)
                     continue;
+                if (sample.Tracked && light[index].WaitingForTrigger)
+                {
+                    if (sample.Held)
+                    {
+                        TakeLight(index, sample, light[index].Item);
+                        light[index].WaitingForTrigger = false;
+                    }
+                    continue;
+                }
                 if (!sample.Tracked || (!sample.Held && !sample.Released))
                     ReleaseLight(index, true, now);
                 else if (sample.Released)
@@ -162,22 +175,23 @@ namespace Baggage
         private static bool CanTake(BaggageItem item) =>
             item != null && (item.Motion == BaggageMotion.Loose || item.Motion == BaggageMotion.Stored);
 
-        private void TakeLight(int index, BeamSample sample)
+        private void TakeLight(int index, BeamSample sample, BaggageItem retained = null)
         {
             var inverse = Quaternion.Inverse(sample.Aim.rotation);
+            var item = retained != null ? retained : sample.Item;
             light[index] = new LightGrip
             {
-                Item = sample.Item,
-                Offset = inverse * (sample.Item.Body.position - sample.Aim.position),
-                Rotation = inverse * sample.Item.Body.rotation
+                Item = item,
+                Offset = inverse * (item.Body.position - sample.Aim.position),
+                Rotation = inverse * item.Body.rotation
             };
-            sample.Item.Take();
+            if (retained == null)
+                item.Take();
         }
 
         private void ReleaseLight(int index, bool lostTracking, double now)
         {
             BaggageItem item = light[index].Item;
-            light[index] = default;
             Vector3 velocity = lostTracking ? Vector3.zero : hands[index].Velocity;
             var kind = lostTracking ? BeamReleaseKind.Drop : BeamReleaseKind.Placement;
             if (!lostTracking && velocity.sqrMagnitude >= tuning.ThrowThreshold * tuning.ThrowThreshold)
@@ -189,7 +203,15 @@ namespace Baggage
             {
                 velocity = Vector3.zero;
             }
-            Drop(item, kind, velocity, now);
+            var release = CreateRelease(item, kind, velocity, now);
+            if (kind == BeamReleaseKind.Placement && RetainRelease?.Invoke(release) == true)
+            {
+                light[index].WaitingForTrigger = true;
+                Warn?.Invoke(index);
+                return;
+            }
+            light[index] = default;
+            Drop(release);
         }
 
         private void UpdateHeavy(Vector3 forward, double now)
@@ -197,6 +219,17 @@ namespace Baggage
             if (!hands[0].Tracked || !hands[1].Tracked)
             {
                 ReleaseHeavy(HeavyReleaseResult.Dropped, now);
+                return;
+            }
+
+            if (waitingForBothTriggers)
+            {
+                if (hands[0].Held && hands[1].Held)
+                {
+                    waitingForBothTriggers = false;
+                    heavyRelease = new HeavyRelease(tuning.TogetherWindow, tuning.RegripGrace);
+                    CaptureHeavy(forward);
+                }
                 return;
             }
 
@@ -263,18 +296,31 @@ namespace Baggage
 
         private void ReleaseHeavy(HeavyReleaseResult result, double now)
         {
-            BaggageItem item = heavy;
+            var release = CreateRelease(heavy,
+                result == HeavyReleaseResult.Intentional ? BeamReleaseKind.Placement : BeamReleaseKind.Drop,
+                Vector3.zero, now, Vector3.Distance(heavy.Body.position, heavyTarget.position));
+            if (result == HeavyReleaseResult.Intentional && RetainRelease?.Invoke(release) == true)
+            {
+                waitingForBothTriggers = true;
+                heavyTarget = release.Pose;
+                Warn?.Invoke(0);
+                Warn?.Invoke(1);
+                return;
+            }
             heavy = null;
             heavyRelease = null;
-            Drop(item, result == HeavyReleaseResult.Intentional ? BeamReleaseKind.Placement : BeamReleaseKind.Drop,
-                Vector3.zero, now, Vector3.Distance(item.Body.position, heavyTarget.position));
+            waitingForBothTriggers = false;
+            Drop(release);
         }
 
-        private void Drop(BaggageItem item, BeamReleaseKind kind, Vector3 velocity, double now, float positionError = 0f)
+        private static BeamRelease CreateRelease(BaggageItem item, BeamReleaseKind kind, Vector3 velocity,
+            double now, float positionError = 0f) =>
+            new(item, kind, new Pose(item.Body.position, item.Body.rotation), velocity, now, positionError);
+
+        private void Drop(BeamRelease release)
         {
-            var pose = new Pose(item.Body.position, item.Body.rotation);
-            item.Drop(velocity);
-            Released?.Invoke(new BeamRelease(item, kind, pose, velocity, now, positionError));
+            release.Item.Drop(release.Velocity);
+            Released?.Invoke(release);
         }
 
         public void Follow(float deltaTime)
@@ -288,7 +334,7 @@ namespace Baggage
             for (int index = 0; index < hands.Length; index++)
             {
                 var grip = light[index];
-                if (grip.Item == null)
+                if (grip.Item == null || grip.WaitingForTrigger)
                     continue;
                 var aim = hands[index].Aim;
                 grip.Item.Follow(new Pose(aim.position + aim.rotation * grip.Offset, aim.rotation * grip.Rotation),

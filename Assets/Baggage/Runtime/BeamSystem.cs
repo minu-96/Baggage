@@ -17,6 +17,8 @@ namespace Baggage
         private float armLength;
         private bool calibrationHeld;
 
+        public event System.Action Calibrated;
+
         public float Range => armLength * tuning.RangeMultiplier;
         public BeamGrips Grips => grips;
 
@@ -63,6 +65,7 @@ namespace Baggage
                     armLength = tuning.MeasureArmLength(span);
                     left.Pulse(tuning.WarningAmplitude, tuning.WarningSeconds);
                     right.Pulse(tuning.WarningAmplitude, tuning.WarningSeconds);
+                    Calibrated?.Invoke();
                 }
             }
             calibrationHeld = requested;
