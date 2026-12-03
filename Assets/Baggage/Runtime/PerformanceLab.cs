@@ -49,8 +49,13 @@ namespace Baggage
 
         private void Update()
         {
-            if (right.RestartPressed && Application.CanStreamedLevelBeLoaded("Core"))
-                SceneManager.LoadScene("Core");
+            if (right.RestartPressed)
+            {
+                if (gameObject.scene.name == "TerminalPerformance" && Application.CanStreamedLevelBeLoaded("Terminal"))
+                    SceneManager.LoadScene("Terminal");
+                else if (Application.CanStreamedLevelBeLoaded("Core"))
+                    SceneManager.LoadScene("Core");
+            }
         }
 
         public void Prepare(int count)

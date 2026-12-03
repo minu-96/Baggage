@@ -1,18 +1,18 @@
 # BAGGAGE
 
-Meta Quest 3용 수하물 작업 VR 아케이드 프로토타입. Unity 6000.6.0f1과 Android Build Support, Android SDK & NDK Tools, OpenJDK를 사용한다.
+Meta Quest 3용 수하물 작업 VR 아케이드. Unity 6000.6.0f1과 Android Build Support, Android SDK & NDK Tools, OpenJDK를 사용한다.
 
 ## Quest 3에서 플레이
 
-USB 디버깅을 켠 Quest 3에 `Builds/Quest/BAGGAGE-Quest.apk`를 설치한다. 이전 테스트 APK와 같은 앱 ID를 사용하므로 `adb install -r Builds/Quest/BAGGAGE-Quest.apk`로 업데이트할 수 있다.
+USB 디버깅을 켠 Quest 3에 `Builds/Quest/BAGGAGE-Terminal.apk`를 설치한다. 이전 테스트 APK와 같은 앱 ID를 사용하므로 `adb install -r Builds/Quest/BAGGAGE-Terminal.apk`로 업데이트할 수 있다.
 
-- 양팔을 벌리고 양쪽 **그립**을 누르면 빔 사거리를 보정한다. 가벼운 짐은 **트리거** 하나, 무거운 짐은 빔 두 개로 든다.
+- 양팔을 벌리고 양쪽 **그립**을 누르면 빔 사거리를 보정하고 시작한다. 기본 사거리로 시작하려면 **오른쪽 A**를 누른다. 가벼운 짐은 **트리거** 하나, 무거운 짐은 빔 두 개로 들고 안정된 뒤 두 트리거를 함께 놓는다.
 - **왼쪽 스틱**을 써서 노란 바닥 표시 사이를 이동한다. 스틱을 누르면 이동 중 비네팅 강도가 바뀐다.
-- 전광판의 출발 시각과 상태를 확인한다. 도어 클로즈 뒤 30초 동안은 새 짐이 떨어지지 않고, 벨트 적재는 계속할 수 있다.
+- 전광판에서 출발까지 남은 실제 시간과 처리량을 확인한다. 벨트의 `READY` 표시가 켜지면 노란 투입구 위에 짐을 놓는다. 도어 클로즈 뒤 30초 동안은 새 짐이 떨어지지 않고, 벨트 적재는 계속할 수 있다.
 - 첫 편이 출발하면 게시판에 정산이 나온다. 대기 중 남은 짐을 슈트 옆 팔레트에 모으거나 그대로 두면 다음 편으로 이월된다.
 - 두 번째 편부터 가방 한 면의 라이터 스티커를 확인해 벨트 옆 격리함에 놓을 수 있다. 라이터가 벨트에 들어가면 경보와 함께 역주행하고 벨트가 8초간 멈춘다.
 - 세 번째 편은 작업 시간이 170초이고 벨트까지의 거리가 3.5m다. 처리율이 50% 미만인 편이 연속 두 번 나오면 그 편에서 끝난다. R3 정산을 마치면 게시판에서 종료 사유와 누적 급여를 볼 수 있다.
-- **오른쪽 B**로 첫 편부터 다시 시작한다.
+- 작업 중에는 **오른쪽 B**를 0.75초 누르면 다시 시작한다. 근무 종료 화면에서는 한 번 누르면 된다.
 
 ## Quest 3 성능 측정
 
@@ -28,17 +28,18 @@ adb logcat -d -s Unity | rg '\[BAGGAGE PERF\]'
 
 ## 빌드 및 검증
 
-Unity에서 **BAGGAGE → Open Core**로 게임 씬을 연다. Android가 활성화되어 있으면 **BAGGAGE → Build Quest Core APK**를 사용할 수 있다. 이전 Beam Lab, Workshop, Shift는 별도 메뉴에서 열 수 있다.
+Unity에서 **BAGGAGE → Open Terminal**로 게임 씬을 연다. Android가 활성화되어 있으면 **BAGGAGE → Build Quest Terminal APK**를 사용할 수 있다. 이전 Beam Lab, Workshop, Shift, Core는 별도 메뉴에서 열 수 있다.
 
 프로젝트를 여는 Unity 인스턴스를 닫거나 별도 체크아웃에서 다음을 실행한다.
 
 ```sh
 ./Tools/unity-baggage.sh validate
 ./Tools/unity-baggage.sh generate
+./Tools/unity-baggage.sh preview
 ./Tools/unity-baggage.sh test
 ./Tools/unity-baggage.sh apk
 ```
 
-Unity 실행 파일과 APK 출력 경로는 `BAGGAGE_UNITY`, `BAGGAGE_APK_PATH`로 지정할 수 있다. 수치는 `BeamTuning`, 편별 `ShiftSchedule`, Core 씬의 컴포넌트 Inspector에서 조정한다. 에디터 부하 테스트 CSV는 `Logs/Baggage/performance-editor.csv`에 저장된다. 임시 가방 프리팹은 `Assets/Baggage/BeamLab/CoreBaggage`에서 개별 교체할 수 있다.
+Unity 실행 파일과 APK 출력 경로는 `BAGGAGE_UNITY`, `BAGGAGE_APK_PATH`로 지정할 수 있다. 수치는 `BeamTuning`, 편별 `ShiftSchedule`, Terminal 씬의 컴포넌트 Inspector에서 조정한다. 에디터 부하 테스트 CSV는 `Logs/Baggage/performance-editor.csv`에 저장된다. 수하물 프리팹은 `Assets/Baggage/BeamLab/TerminalBaggage`에서 개별 교체할 수 있다. `preview`는 Unity의 그래픽 렌더링을 사용해 `Logs/Baggage/terminal-*.png`를 만든다.
 
 [진행 기록](Docs/PROGRESS.md) · [검증 목록](Docs/TEST_PLAN.md)

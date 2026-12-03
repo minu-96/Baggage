@@ -40,7 +40,8 @@ namespace Baggage
             if (held >= 1.5f)
             {
                 enabled = false;
-                SceneManager.LoadScene("Performance");
+                bool terminal = gameObject.scene.name == "Terminal";
+                SceneManager.LoadScene(terminal ? "TerminalPerformance" : "Performance");
             }
         }
 

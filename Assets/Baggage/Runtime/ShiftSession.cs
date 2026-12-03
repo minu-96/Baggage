@@ -28,6 +28,11 @@ namespace Baggage
         [SerializeField, Min(0)] private float wagePerKg = 1f;
         [SerializeField, Min(1)] private float displayHz = 72f;
         [SerializeField, Range(0f, 1f)] private float minimumRoundRate = 0.5f;
+        [SerializeField] private bool guidedStart;
+        [SerializeField, Min(0.1f)] private float restartHoldSeconds = 0.75f;
+        private double restartSince = double.PositiveInfinity;
+        private int roundThrowAttempts;
+        private int roundThrowHits;
         public const int MaxRounds = 3;
         private BaggageItem[][] pool;
         private AudioClip dropCue;
@@ -75,6 +80,8 @@ namespace Baggage
             calibrationVoice = voice;
         }
 
+        public void EnableGuidedStart() => guidedStart = true;
+
         public void ConfigureVariants(BaggageItem[] variants) => bagVariants = variants;
 
         private void Start()
@@ -118,7 +125,13 @@ namespace Baggage
             beams.Calibrated += EndCalibration;
             ResetSession(Time.unscaledTimeAsDouble);
             StartCoroutine(QuestTiming.Request(displayHz));
-            if (Debug.isDebugBuild && gameObject.scene.name == "Core" && Application.CanStreamedLevelBeLoaded("Performance"))
+            string benchmark = gameObject.scene.name switch
+            {
+                "Core" => "Performance",
+                "Terminal" => "TerminalPerformance",
+                _ => null
+            };
+            if (Debug.isDebugBuild && benchmark != null && Application.CanStreamedLevelBeLoaded(benchmark))
                 gameObject.AddComponent<PerformanceEntry>();
         }
 
@@ -137,8 +150,28 @@ namespace Baggage
         private void Update()
         {
             double now = Time.unscaledTimeAsDouble;
-            if (restartHand.RestartPressed)
+            if (!guidedStart || Phase == ShiftPhase.Finished)
+            {
+                if (restartHand.RestartPressed)
+                    ResetSession(now);
+            }
+            else if (Phase == ShiftPhase.Calibration)
+            {
+                if (restartHand.Tracked && restartHand.StartPressed)
+                    BeginShift(now);
+            }
+            else if (!restartHand.Tracked || !restartHand.RestartHeld)
+            {
+                restartSince = double.PositiveInfinity;
+            }
+            else if (double.IsPositiveInfinity(restartSince))
+            {
+                restartSince = now;
+            }
+            else if (now - restartSince >= restartHoldSeconds)
+            {
                 ResetSession(now);
+            }
             Advance(now);
         }
 
@@ -168,17 +201,20 @@ namespace Baggage
             highlightUntil = 0;
             refreshAt = 0;
             workStarts = double.PositiveInfinity;
-            phaseEnds = now + calibrationSeconds;
+            restartSince = double.PositiveInfinity;
+            phaseEnds = guidedStart ? double.PositiveInfinity : now + calibrationSeconds;
             Phase = ShiftPhase.Calibration;
             if (calibrationVoice != null)
                 cueSource.PlayOneShot(calibrationVoice);
             UpdateView(now);
         }
 
-        private void EndCalibration()
+        private void EndCalibration() => BeginShift(Time.unscaledTimeAsDouble);
+
+        public void BeginShift(double now)
         {
             if (Phase == ShiftPhase.Calibration)
-                phaseEnds = System.Math.Min(phaseEnds, Time.unscaledTimeAsDouble);
+                phaseEnds = System.Math.Min(phaseEnds, now);
         }
 
         public void Advance(double now)
@@ -200,6 +236,9 @@ namespace Baggage
                         SpawnDue(Flight.WorkSeconds);
                         loader.SettleDeparture();
                         Ledger.SettleRound(minimumRoundRate, RoundLimit);
+                        if (guidedStart)
+                            Debug.Log($"[BAGGAGE] R{Ledger.Round} {Flight.Flight}: processed={Ledger.Processed}/{Ledger.Dropped}, " +
+                                $"throwHits={loader.ThrowHits - roundThrowHits}/{loader.ThrowAttempts - roundThrowAttempts}");
                         ClearWarnings();
                         SetPhase(ShiftPhase.Settlement, boundary + Flight.SettlementSeconds);
                         break;
@@ -241,6 +280,8 @@ namespace Baggage
         private void Assign(double now)
         {
             Ledger.BeginRound(scheduleIndex + 1);
+            roundThrowAttempts = loader.ThrowAttempts;
+            roundThrowHits = loader.ThrowHits;
             path.SetLoadingDistance(Flight.WorkDistance, loader.transform);
             nextDrop = 0;
             warnedIndex = -1;
@@ -304,9 +345,10 @@ namespace Baggage
         {
             refreshAt = now + 0.1;
             double elapsed = now < workStarts ? 0 : now - workStarts;
-            board.Show(Flight, Phase, Ledger, elapsed, now, wagePerKg, highlightUntil, loader.Stopped(now));
+            board.Show(Flight, Phase, Ledger, elapsed, now, wagePerKg, highlightUntil, loader.Stopped(now),
+                loader.ThrowHits - roundThrowHits, loader.ThrowAttempts - roundThrowAttempts);
             bool guideBelt = Ledger.Round == 1 && Phase == ShiftPhase.Boarding && elapsed >= 20 && elapsed < 30;
-            loader.GuideReady(guideBelt && (int)(now * 4) % 2 == 0);
+            loader.GuideReady(!guidedStart && guideBelt && (int)(now * 4) % 2 == 0);
         }
 
         private void Admit(BaggageItem item) => Ledger.Admit(item.Id, item.DropRound, item.Body.mass);

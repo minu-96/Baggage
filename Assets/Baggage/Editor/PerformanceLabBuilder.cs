@@ -8,7 +8,7 @@ namespace Baggage.Editor
 {
     public static partial class BeamLabBuilder
     {
-        private static void CreatePerformance(Scene scene)
+        private static void CreatePerformance(Scene scene, string path)
         {
             var concrete = Material("Concrete", new Color(0.34f, 0.37f, 0.39f));
             var steel = Material("Steel", new Color(0.21f, 0.25f, 0.29f));
@@ -30,9 +30,10 @@ namespace Baggage.Editor
             var sign = Sign(room.transform, "Performance results", new Vector3(-0.69f, 2.15f, 2.12f),
                 1.64f, 0.43f, steel);
             sign.text = "PERFORMANCE TEST\nLook toward the pile. B returns to R1.";
-            room.AddComponent<PerformanceLab>().Configure(OptimizeCoreBags(), pile, right, sign);
+            var variants = path == TerminalPerformanceScene ? CoreBags(tuning, steel, true) : OptimizeCoreBags();
+            room.AddComponent<PerformanceLab>().Configure(variants, pile, right, sign);
 
-            if (!EditorSceneManager.SaveScene(scene, PerformanceScene))
+            if (!EditorSceneManager.SaveScene(scene, path))
                 throw new IOException("Could not save the performance scene.");
             AssetDatabase.SaveAssets();
         }

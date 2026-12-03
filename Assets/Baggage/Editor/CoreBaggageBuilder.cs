@@ -25,11 +25,12 @@ namespace Baggage.Editor
             }
         }
 
-        private static BaggageItem[] CoreBags(BeamTuning tuning, Material trim)
+        private static BaggageItem[] CoreBags(BeamTuning tuning, Material trim, bool terminal)
         {
-            const string folder = Generated + "/CoreBaggage";
+            string name = terminal ? "TerminalBaggage" : "CoreBaggage";
+            string folder = Generated + "/" + name;
             if (!AssetDatabase.IsValidFolder(folder))
-                AssetDatabase.CreateFolder(Generated, "CoreBaggage");
+                AssetDatabase.CreateFolder(Generated, name);
 
             BagDesign[] light =
             {
@@ -50,11 +51,11 @@ namespace Baggage.Editor
                 new("Cargo Hardcase", ShellShape.HardCase, new(0.38f, 0.27f, 0.34f), new(0.24f, 0.46f, 0.61f))
             };
 
-            return light.Select(design => CoreBag(folder, design, BaggageWeight.Light, tuning, trim))
-                .Concat(heavy.Select(design => CoreBag(folder, design, BaggageWeight.Heavy, tuning, trim))).ToArray();
+            return light.Select(design => CoreBag(folder, design, BaggageWeight.Light, tuning, trim, terminal))
+                .Concat(heavy.Select(design => CoreBag(folder, design, BaggageWeight.Heavy, tuning, trim, terminal))).ToArray();
         }
 
-        private static BaggageItem CoreBag(string folder, BagDesign design, BaggageWeight weight, BeamTuning tuning, Material trim)
+        private static BaggageItem CoreBag(string folder, BagDesign design, BaggageWeight weight, BeamTuning tuning, Material trim, bool terminal)
         {
             string path = $"{folder}/{design.Name}.prefab";
             var existing = AssetDatabase.LoadAssetAtPath<GameObject>(path);
@@ -71,8 +72,16 @@ namespace Baggage.Editor
             root.AddComponent<BaggageItem>().Configure(weight, tuning);
 
             var visuals = Child(root.transform, "Replaceable Visual", Vector3.zero);
-            BuildShell(visuals, design, shell, trim);
-            BakeShell(visuals, $"{folder}/{design.Name}.asset");
+            if (terminal)
+            {
+                BuildTerminalBag(visuals, design, shell);
+                BakeTerminalModel(visuals, $"{folder}/{design.Name}.asset");
+            }
+            else
+            {
+                BuildShell(visuals, design, shell, trim);
+                BakeShell(visuals, $"{folder}/{design.Name}.asset");
+            }
             var prefab = PrefabUtility.SaveAsPrefabAsset(root, path);
             Object.DestroyImmediate(root);
             return prefab.GetComponent<BaggageItem>();

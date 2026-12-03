@@ -5,6 +5,8 @@ using UnityEngine;
 
 namespace Baggage
 {
+    internal enum LoaderSignal { Placed, Thrown, Busy, Unsettled, Missed }
+
     public sealed class BeltLoader : MonoBehaviour
     {
         private struct Flight
@@ -56,6 +58,7 @@ namespace Baggage
         public event Action<BaggageItem> Completed;
         public event Action<BaggageItem> Cancelled;
         public event Action DetectedHazard;
+        internal event Action<LoaderSignal> Feedback;
 
         public void Configure(BeamSystem beams, BoxCollider intake, Transform exit, GameObject ready,
             GameObject busy, TMP_Text counter)
@@ -136,9 +139,15 @@ namespace Baggage
                 return;
 
             if (release.Kind == BeamReleaseKind.Placement &&
-                release.PositionError <= settleTolerance && IntersectsMouth(release.Pose.position, release.Pose.position))
+                IntersectsMouth(release.Pose.position, release.Pose.position))
             {
-                ResolveEntry(item, RecordAttempt(release.Time), release.Time);
+                if (release.PositionError > settleTolerance)
+                {
+                    Feedback?.Invoke(LoaderSignal.Unsettled);
+                    return;
+                }
+                bool accepted = ResolveEntry(item, RecordAttempt(release.Time), release.Time);
+                Feedback?.Invoke(accepted ? LoaderSignal.Placed : LoaderSignal.Busy);
             }
             else if (release.Kind == BeamReleaseKind.Throw && IsThrowAttempt(release))
             {
@@ -228,9 +237,16 @@ namespace Baggage
             {
                 var flight = flights[index];
                 var item = flight.Item;
-                if (item == null || item.Id != flight.BagId || item.Motion != BaggageMotion.Loose || now >= flight.Expires)
+                if (item == null || item.Id != flight.BagId || item.Motion != BaggageMotion.Loose)
                 {
                     flights.RemoveAt(index);
+                    continue;
+                }
+                if (now >= flight.Expires)
+                {
+                    flights.RemoveAt(index);
+                    if (Open(now))
+                        Feedback?.Invoke(LoaderSignal.Missed);
                     continue;
                 }
 
@@ -239,7 +255,12 @@ namespace Baggage
                 {
                     flights.RemoveAt(index);
                     if (ResolveEntry(item, flight.Eligible, now))
+                    {
                         ThrowHits++;
+                        Feedback?.Invoke(LoaderSignal.Thrown);
+                    }
+                    else if (Open(now))
+                        Feedback?.Invoke(LoaderSignal.Busy);
                 }
                 else
                 {

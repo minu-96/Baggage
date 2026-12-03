@@ -20,6 +20,8 @@ namespace Baggage.Editor
         private const string Generated = "Assets/Baggage/BeamLab";
         private const string ScenePath = Generated + "/BeamLab.unity";
         private const string PerformanceScene = Generated + "/Performance.unity";
+        private const string TerminalScene = Generated + "/Terminal.unity";
+        private const string TerminalPerformanceScene = Generated + "/TerminalPerformance.unity";
         private const string CoreScene = Generated + "/Core.unity";
         private const string ShiftScene = Generated + "/Shift.unity";
         private const string WorkshopScene = Generated + "/Workshop.unity";
@@ -120,8 +122,8 @@ namespace Baggage.Editor
             SceneManager.SetActiveScene(scene);
             try
             {
-                if (path == PerformanceScene)
-                    CreatePerformance(scene);
+                if (path == PerformanceScene || path == TerminalPerformanceScene)
+                    CreatePerformance(scene, path);
                 else
                     CreateLab(scene, path, workshop);
                 RegisterScene(path, workshop);
@@ -219,7 +221,8 @@ namespace Baggage.Editor
             var lightMat = Material("Light Bag", new Color(0.52f, 0.56f, 0.60f));
             var heavyMat = Material("Heavy Bag", new Color(0.27f, 0.30f, 0.35f));
             var beamMat = Material("Beam", Color.white, "Universal Render Pipeline/Particles/Unlit");
-            bool core = path == CoreScene;
+            bool terminal = path == TerminalScene;
+            bool core = path == CoreScene || terminal;
             bool shift = core || path == ShiftScene;
             var dropMark = shift ? Material("Drop Shadow", new Color(0.06f, 0.065f, 0.07f)) : amber;
             var room = new GameObject(shift ? "BAGGAGE Shift" : workshop ? "BAGGAGE Workshop" : "Beam Lab");
@@ -228,7 +231,7 @@ namespace Baggage.Editor
             else
                 CreateRoom(room.transform, concrete, steel, tray);
             var workLight = CreateLighting();
-            var beams = CreateRig(settings, beamMat, workshop, out var right);
+            var beams = CreateRig(settings, beamMat, workshop, out var right, terminal);
 
             var lightPrefab = BagPrefab(BaggageWeight.Light, new Vector3(0.21f, 0.19f, 0.23f), lightMat, steel, settings);
             var heavyPrefab = BagPrefab(BaggageWeight.Heavy, new Vector3(0.36f, 0.26f, 0.30f), heavyMat, steel, settings);
@@ -259,7 +262,7 @@ namespace Baggage.Editor
             if (shift)
             {
                 ConfigureShift(room.transform, beams, right, lightPrefab, heavyPrefab, outlets, cues, source,
-                    workLight, steel, tray, amber, settings, core);
+                    workLight, steel, tray, amber, settings, core, terminal);
             }
             else
             {
@@ -319,7 +322,7 @@ namespace Baggage.Editor
             return light;
         }
 
-        private static BeamSystem CreateRig(BeamTuning settings, Material beamMat, bool workshop, out BeamHandInput right)
+        private static BeamSystem CreateRig(BeamTuning settings, Material beamMat, bool workshop, out BeamHandInput right, bool terminal = false)
         {
             var rig = new GameObject("XR Origin");
             var offset = Child(rig.transform, "Camera Offset", Vector3.zero);
@@ -345,11 +348,13 @@ namespace Baggage.Editor
             var left = Hand(offset, "LeftHand", beamMat);
             if (workshop)
             {
-                ControllerVisual(left, "LeftHand", new Color(0.16f, 0.59f, 0.95f));
-                ControllerVisual(right, "RightHand", new Color(0.28f, 0.83f, 0.52f));
+                ControllerVisual(left, "LeftHand", new Color(0.16f, 0.59f, 0.95f), terminal);
+                ControllerVisual(right, "RightHand", new Color(0.28f, 0.83f, 0.52f), terminal);
             }
             var system = rig.AddComponent<BeamSystem>();
             system.Configure(settings, head, left, right);
+            if (terminal)
+                system.ConfigureTargeting();
             return system;
         }
 
@@ -373,7 +378,7 @@ namespace Baggage.Editor
             return input;
         }
 
-        private static void ControllerVisual(BeamHandInput hand, string usage, Color accent)
+        private static void ControllerVisual(BeamHandInput hand, string usage, Color accent, bool terminal)
         {
             var tracked = Child(hand.transform.parent, usage + " Grip Pose", Vector3.zero);
             string prefix = $"<XRController>{{{usage}}}/";
@@ -385,6 +390,13 @@ namespace Baggage.Editor
             var model = Child(tracked, "Controller Model", Vector3.zero);
             var shell = Material("Controller Shell", new Color(0.11f, 0.14f, 0.18f));
             var color = Material(usage + " Accent", accent);
+            if (terminal)
+            {
+                BuildTerminalController(model, hand, usage, color);
+                model.gameObject.SetActive(false);
+                hand.SetTrackedVisual(model.gameObject);
+                return;
+            }
             var handle = Visual(model, "Handle", PrimitiveType.Capsule, new Vector3(0f, -0.036f, -0.021f),
                 new Vector3(0.041f, 0.058f, 0.046f), shell);
             handle.transform.localRotation = Quaternion.Euler(24f, 0f, 0f);

@@ -6,6 +6,9 @@ EditorBuildSettings:
   serializedVersion: 2
   m_Scenes:
   - enabled: 1
+    path: Assets/Baggage/BeamLab/Terminal.unity
+    guid: 4b7653a097c3741d2a45efcf450eaa77
+  - enabled: 1
     path: Assets/Baggage/BeamLab/Core.unity
     guid: 7f54d4ab6636145fcbb50b029fbe2eca
   - enabled: 1
@@ -23,6 +26,9 @@ EditorBuildSettings:
   - enabled: 1
     path: Assets/Baggage/BeamLab/Performance.unity
     guid: fd8041d55ff15418fa7595dfaf2ade44
+  - enabled: 1
+    path: Assets/Baggage/BeamLab/TerminalPerformance.unity
+    guid: 608f1fb85d10e4d7c88c7c63f57b9df5
   m_configObjects:
     Unity.XR.Oculus.Settings: {fileID: 11400000, guid: bfa1182bd221b4ca89619141f66f1260, type: 2}
     Unity.XR.WindowsMR.Settings: {fileID: 11400000, guid: dc5a169419fa04987b057f65238cf3ba, type: 2}

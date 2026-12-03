@@ -8,7 +8,7 @@ namespace Baggage.Editor
     {
         private static void ConfigureShift(Transform room, BeamSystem beams, BeamHandInput right,
             GameObject lightPrefab, GameObject heavyPrefab, Transform[] outlets, GameObject[] warnings,
-            AudioSource cueSource, Light workLight, Material steel, Material deck, Material amber, BeamTuning tuning, bool core)
+            AudioSource cueSource, Light workLight, Material steel, Material deck, Material amber, BeamTuning tuning, bool core, bool terminal)
         {
             var equipment = ConfigureWorkshop(room, beams, steel, deck);
             var pile = room.gameObject.AddComponent<PileField>();
@@ -27,13 +27,15 @@ namespace Baggage.Editor
                 LighterMarker(amber, steel), outlets, warnings, cueSource, alarm, voice);
             if (core)
             {
-                session.ConfigureVariants(CoreBags(tuning, steel));
+                session.ConfigureVariants(CoreBags(tuning, steel, terminal));
                 var loadingStation = room.Find("Loading station");
                 var marker = Material("Path Marking", new Color(0.94f, 0.67f, 0.22f));
                 foreach (float side in new[] { -0.35f, 0.35f })
                     Box(loadingStation, "Loading bay marking", new Vector3(0.13f, 0.007f, side),
                         new Vector3(0.35f, 0.01f, 0.07f), marker, false);
             }
+            if (terminal)
+                FinishTerminal(room, equipment, view, session, workLight);
         }
 
         private static ShiftZones AddZones(Transform room, Transform beltRig, BeamSystem beams, Material steel, Material amber)

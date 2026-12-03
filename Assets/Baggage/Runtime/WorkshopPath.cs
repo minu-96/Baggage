@@ -22,6 +22,7 @@ namespace Baggage
         [SerializeField, Min(0)] private float heightPenalty = 0.8f;
         [SerializeField, Range(0, 1)] private float minSpeedRatio = 0.4f;
         [SerializeField, Min(0)] private float speedTransition = 0.3f;
+        [SerializeField] private bool analogMove;
         private float movementSpeed;
         private float transitionFrom;
         private float transitionTarget;
@@ -39,6 +40,8 @@ namespace Baggage
             move = new InputAction("Workshop Move", InputActionType.Value, "<XRController>{LeftHand}/thumbstick");
             comfort = new InputAction("Change Vignette", InputActionType.Button, "<XRController>{LeftHand}/thumbstickClicked");
         }
+
+        public void EnableAnalogMovement() => analogMove = true;
 
         public void SetPileField(PileField field) => pile = field;
 
@@ -81,7 +84,8 @@ namespace Baggage
                 elapsedTransition += Time.deltaTime;
                 movementSpeed = Mathf.Lerp(transitionFrom, transitionTarget,
                     speedTransition > 0 ? elapsedTransition / speedTransition : 1f);
-                Vector3 next = before + direction * (movementSpeed * Time.deltaTime);
+                float input = analogMove ? StickScale(stick, deadZone) : 1f;
+                Vector3 next = before + direction * (movementSpeed * input * Time.deltaTime);
                 transform.position = Constrain(next, unloading.position, loading.position, halfWidth);
             }
 
@@ -116,6 +120,9 @@ namespace Baggage
             movementSpeed = transitionFrom = transitionTarget = speed;
             SetVignette(false);
         }
+
+        public static float StickScale(Vector2 stick, float deadZone) =>
+            Mathf.InverseLerp(deadZone, 1f, stick.magnitude);
 
         public static float SpeedForHeight(float baseSpeed, float height, float penalty, float minimum) =>
             baseSpeed * Mathf.Max(minimum, 1f - penalty * Mathf.Max(0f, height));

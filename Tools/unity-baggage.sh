@@ -13,7 +13,10 @@ case "${1:-}" in
         "$unity" "${common[@]}" -nographics -quit -executeMethod Baggage.Editor.QuestEnvironment.Validate -logFile "$logs/validate.log"
         ;;
     generate)
-        "$unity" "${common[@]}" -nographics -quit -executeMethod Baggage.Editor.BeamLabBuilder.GenerateCore -logFile "$logs/generate.log"
+        "$unity" "${common[@]}" -nographics -quit -executeMethod Baggage.Editor.BeamLabBuilder.GenerateTerminal -logFile "$logs/generate.log"
+        ;;
+    preview)
+        "$unity" "${common[@]}" -quit -executeMethod Baggage.Editor.BeamLabBuilder.PreviewTerminal -logFile "$logs/preview.log"
         ;;
     test)
         export BAGGAGE_PERF_CSV="${BAGGAGE_PERF_CSV:-$logs/performance-editor.csv}"
@@ -23,10 +26,10 @@ case "${1:-}" in
         done
         ;;
     apk)
-        "$unity" "${common[@]}" -nographics -quit -buildTarget Android -executeMethod Baggage.Editor.BeamLabBuilder.BuildCoreQuest -logFile "$logs/apk.log"
+        "$unity" "${common[@]}" -nographics -quit -buildTarget Android -executeMethod Baggage.Editor.BeamLabBuilder.BuildTerminalQuest -logFile "$logs/apk.log"
         ;;
     *)
-        echo "Usage: $0 {validate|generate|test|apk}" >&2
+        echo "Usage: $0 {validate|generate|preview|test|apk}" >&2
         exit 2
         ;;
 esac

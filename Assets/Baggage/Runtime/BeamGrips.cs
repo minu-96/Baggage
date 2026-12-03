@@ -172,7 +172,7 @@ namespace Baggage
             }
         }
 
-        private static bool CanTake(BaggageItem item) =>
+        internal static bool CanTake(BaggageItem item) =>
             item != null && (item.Motion == BaggageMotion.Loose || item.Motion == BaggageMotion.Stored);
 
         private void TakeLight(int index, BeamSample sample, BaggageItem retained = null)

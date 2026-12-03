@@ -11,6 +11,8 @@ namespace Baggage
         [SerializeField] private Color availableColor = new(0.16f, 0.65f, 0.96f);
         [SerializeField] private Color heldColor = new(0.32f, 0.95f, 0.53f);
         [SerializeField] private Color warningColor = new(1f, 0.48f, 0.16f);
+        [SerializeField] private bool targetingFeedback;
+        [SerializeField, Range(0f, 0.05f)] private float assistRadius = 0.022f;
         private readonly double[] warningUntil = new double[2];
         private readonly double[] nextPulse = new double[2];
         private BeamGrips grips;
@@ -29,6 +31,8 @@ namespace Baggage
             left = leftHand;
             right = rightHand;
         }
+
+        public void ConfigureTargeting() => targetingFeedback = true;
 
         private void Awake()
         {
@@ -78,21 +82,44 @@ namespace Baggage
             Vector3 end = aim.position + direction * Range;
             BaggageItem item = null;
             bool tracked = hand.Tracked;
-            if (tracked && Physics.Raycast(aim.position, direction, out var hit, Range, Physics.DefaultRaycastLayers,
-                QueryTriggerInteraction.Ignore))
-            {
-                item = hit.collider.GetComponentInParent<BaggageItem>();
-                end = hit.point;
-            }
+            if (tracked)
+                item = ResolveTarget(aim.position, direction, Range, targetingFeedback ? assistRadius : 0f, out end);
             return new BeamSample(aim, item, end, tracked, hand.Held, hand.Pressed, hand.Released,
                 hand.Velocity(tuning.ThrowSampleSeconds));
+        }
+
+        public static BaggageItem ResolveTarget(Vector3 origin, Vector3 direction, float range, float radius, out Vector3 end)
+        {
+            end = origin + direction * range;
+            float assistDistance = range;
+            if (Physics.Raycast(origin, direction, out var hit, range, Physics.DefaultRaycastLayers, QueryTriggerInteraction.Ignore))
+            {
+                end = hit.point;
+                var direct = hit.collider.GetComponentInParent<BaggageItem>();
+                if (direct != null)
+                    return direct;
+                assistDistance = hit.distance;
+            }
+            if (radius <= 0f || !Physics.SphereCast(origin, radius, direction, out hit, assistDistance,
+                    Physics.DefaultRaycastLayers, QueryTriggerInteraction.Ignore))
+                return null;
+
+            var adjusted = hit.collider.GetComponentInParent<BaggageItem>();
+            Vector3 offset = hit.point - hit.normal * 0.001f - origin;
+            if (adjusted == null || offset.sqrMagnitude > range * range ||
+                !Physics.Raycast(origin, offset.normalized, out var sight, range, Physics.DefaultRaycastLayers,
+                    QueryTriggerInteraction.Ignore) || sight.collider != hit.collider)
+                return null;
+
+            end = sight.point;
+            return adjusted;
         }
 
         private void Feedback(int index, BeamHandInput hand, BeamSample sample, double now)
         {
             if (grips.TryGetStrain(index, out Vector3 contact, out float amplitude))
             {
-                hand.Draw(sample.Tracked, contact, warningColor);
+                hand.Draw(sample.Tracked, contact, warningColor, targetingFeedback);
                 if (now >= nextPulse[index])
                 {
                     hand.Pulse(amplitude, tuning.StrainPulseInterval);
@@ -105,7 +132,10 @@ namespace Baggage
             Vector3 end = bag != null ? bag.Body.worldCenterOfMass : sample.Hit;
             Color color = now < warningUntil[index] && warningUntil[index] > 0
                 ? warningColor : bag != null ? heldColor : availableColor;
-            hand.Draw(sample.Tracked, end, color);
+            bool aimed = bag != null || BeamGrips.CanTake(sample.Item);
+            if (targetingFeedback && !aimed)
+                color.a = 0.26f;
+            hand.Draw(sample.Tracked, end, color, targetingFeedback && aimed);
             if (grips.ActivelyHolding(index) && now >= nextPulse[index])
             {
                 hand.Pulse(tuning.HoldAmplitude, tuning.HoldPulseInterval);
@@ -122,12 +152,15 @@ namespace Baggage
             nextPulse[index] = warningUntil[index];
         }
 
-        public void ResetGrips()
+        public void ResetGrips() => ClearGrips(true);
+
+        private void ClearGrips(bool resetCalibration)
         {
             grips?.Cancel(Time.unscaledTimeAsDouble);
             left.ClearVelocity();
             right.ClearVelocity();
-            armLength = tuning.DefaultArmLength;
+            if (resetCalibration)
+                armLength = tuning.DefaultArmLength;
             calibrationHeld = false;
             for (int index = 0; index < 2; index++)
             {
@@ -140,7 +173,7 @@ namespace Baggage
         private void OnApplicationPause(bool paused)
         {
             if (paused)
-                ResetGrips();
+                ClearGrips(!targetingFeedback);
         }
 
         private void OnDisable() => ResetGrips();

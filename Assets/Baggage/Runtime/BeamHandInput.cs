@@ -12,8 +12,11 @@ namespace Baggage
         [SerializeField] private InputAction tracking;
         [SerializeField] private InputAction calibration;
         [SerializeField] private InputAction restart;
+        [SerializeField] private InputAction startShift;
+        [SerializeField] private Renderer reticle;
         [SerializeField] private GameObject trackedVisual;
         private LineRenderer line;
+        private MaterialPropertyBlock reticleColor;
         private HapticImpulsePlayer haptics;
         private readonly Vector3[] positions = new Vector3[32];
         private readonly double[] times = new double[32];
@@ -25,6 +28,8 @@ namespace Baggage
         public bool Released => trigger.WasReleasedThisFrame();
         public bool Held => trigger.IsPressed();
         public bool Calibrating => calibration.IsPressed();
+        public bool StartPressed => startShift?.WasPressedThisFrame() == true;
+        public bool RestartHeld => restart.IsPressed();
         public bool RestartPressed => restart.WasPressedThisFrame();
 
         public void Configure(string usage)
@@ -46,11 +51,19 @@ namespace Baggage
             };
         }
 
+        public void ConfigureReticle(Renderer target, string usage)
+        {
+            reticle = target;
+            startShift = new InputAction("Start Shift", InputActionType.Button, $"<XRController>{{{usage}}}/primaryButton");
+        }
+
         public void SetTrackedVisual(GameObject visual) => trackedVisual = visual;
 
         private void Awake()
         {
             line = GetComponent<LineRenderer>();
+            if (reticle != null)
+                reticleColor = new MaterialPropertyBlock();
             haptics = GetComponent<HapticImpulsePlayer>();
         }
 
@@ -60,6 +73,7 @@ namespace Baggage
             tracking.Enable();
             calibration.Enable();
             restart.Enable();
+            startShift?.Enable();
         }
 
         private void OnDisable()
@@ -68,6 +82,9 @@ namespace Baggage
             tracking.Disable();
             calibration.Disable();
             restart.Disable();
+            startShift?.Disable();
+            if (reticle != null)
+                reticle.enabled = false;
             if (trackedVisual != null)
                 trackedVisual.SetActive(false);
         }
@@ -106,7 +123,7 @@ namespace Baggage
             }
 
             double elapsed = times[latest] - times[oldest];
-                        if (elapsed <= 0)
+            if (elapsed <= 0)
                 return Vector3.zero;
             Vector3 localVelocity = (positions[latest] - positions[oldest]) / (float)elapsed;
             return transform.parent != null ? transform.parent.TransformVector(localVelocity) : localVelocity;
@@ -114,11 +131,21 @@ namespace Baggage
 
         public void Pulse(float amplitude, float duration) => haptics.SendHapticImpulse(amplitude, duration);
 
-        public void Draw(bool visible, Vector3 end, Color color)
+        public void Draw(bool visible, Vector3 end, Color color, bool target = false)
         {
             if (trackedVisual != null && trackedVisual.activeSelf != visible)
                 trackedVisual.SetActive(visible);
             line.enabled = visible;
+            if (reticle != null)
+            {
+                reticle.enabled = visible && target;
+                if (reticle.enabled)
+                {
+                    reticle.transform.position = end;
+                    reticleColor.SetColor("_BaseColor", color);
+                    reticle.SetPropertyBlock(reticleColor);
+                }
+            }
             if (!visible)
                 return;
             line.startColor = color;
