@@ -241,10 +241,11 @@ namespace Baggage.Editor
             var chute = Child(room.transform, "Chute", Vector3.zero);
             Box(chute, "Overhead chute", new Vector3(-0.20f, shift ? 2.43f : 2.28f, 0.84f), new Vector3(1.23f, 0.16f, 0.43f), steel);
             var dropX = new[] { -0.62f, -0.30f, 0.12f };
+            float outletHeight = terminal ? 2.03f : shift ? 2.20f : 2.04f;
             for (int index = 0; index < bags.Length; index++)
             {
-                outlets[index] = Child(chute, $"Outlet {index + 1}", new Vector3(dropX[index], shift ? 2.2f : 2.04f, 0.84f));
-                cues[index] = Box(outlets[index], "Drop indicator", shift ? new Vector3(0f, -2.185f, 0f) : new Vector3(0f, 0.12f, -0.21f),
+                outlets[index] = Child(chute, $"Outlet {index + 1}", new Vector3(dropX[index], outletHeight, 0.84f));
+                cues[index] = Box(outlets[index], "Drop indicator", shift ? new Vector3(0f, 0.015f - outletHeight, 0f) : new Vector3(0f, 0.12f, -0.21f),
                     shift ? new Vector3(0.24f, 0.006f, 0.22f) : new Vector3(0.16f, 0.025f, 0.025f), dropMark, false);
                 cues[index].SetActive(false);
                 if (shift)
@@ -354,7 +355,7 @@ namespace Baggage.Editor
             var system = rig.AddComponent<BeamSystem>();
             system.Configure(settings, head, left, right);
             if (terminal)
-                system.ConfigureTargeting();
+                system.ConfigureTerminalHandling();
             return system;
         }
 

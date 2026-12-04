@@ -108,25 +108,39 @@ namespace Baggage
             nextSample = 0;
         }
 
-        public Vector3 Velocity(float window)
+        public Vector3 Velocity(float window, bool keepRecentMomentum = false)
         {
             if (sampleCount < 2)
                 return Vector3.zero;
 
             int latest = (nextSample + positions.Length - 1) % positions.Length;
-            int oldest = latest;
-            for (int offset = 1; offset < sampleCount; offset++)
+            Vector3 current = MotionAt(latest, 0, window);
+            if (keepRecentMomentum && sampleCount > 3)
             {
-                oldest = (latest + positions.Length - offset) % positions.Length;
-                if (times[latest] - times[oldest] >= window)
+                int earlier = (latest + positions.Length - 2) % positions.Length;
+                if (times[latest] - times[earlier] < 0.065)
+                {
+                    Vector3 recent = MotionAt(earlier, 2, window) * 0.83f;
+                    if (Vector3.Dot(current, recent) >= 0f && recent.sqrMagnitude > current.sqrMagnitude)
+                        current = recent;
+                }
+            }
+
+            return transform.parent != null ? transform.parent.TransformVector(current) : current;
+        }
+
+        private Vector3 MotionAt(int end, int skipped, float window)
+        {
+            int start = end;
+            for (int index = 1; index < sampleCount - skipped; index++)
+            {
+                start = (end + positions.Length - index) % positions.Length;
+                if (times[end] - times[start] >= window)
                     break;
             }
 
-            double elapsed = times[latest] - times[oldest];
-            if (elapsed <= 0)
-                return Vector3.zero;
-            Vector3 localVelocity = (positions[latest] - positions[oldest]) / (float)elapsed;
-            return transform.parent != null ? transform.parent.TransformVector(localVelocity) : localVelocity;
+            double elapsed = times[end] - times[start];
+            return elapsed > 0 ? (positions[end] - positions[start]) / (float)elapsed : Vector3.zero;
         }
 
         public void Pulse(float amplitude, float duration) => haptics.SendHapticImpulse(amplitude, duration);

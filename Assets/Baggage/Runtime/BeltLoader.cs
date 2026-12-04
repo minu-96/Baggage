@@ -41,6 +41,9 @@ namespace Baggage
         [SerializeField, Min(0)] private float hazardStopSeconds = 8f;
         [SerializeField, Range(0f, 1f)] private float inspectionProgress = 0.42f;
         [SerializeField, Min(0.01f)] private float reverseSpeed = 1.1f;
+        [SerializeField, Min(0)] private float contactAllowance;
+        [SerializeField, Range(0, 15)] private float throwAssistDegrees;
+        [SerializeField] private bool koreanTally;
         private double opensAt = double.NegativeInfinity;
         private double closesAt = double.PositiveInfinity;
         private double stoppedUntil;
@@ -71,6 +74,32 @@ namespace Baggage
             tally = counter;
         }
 
+        public void ConfigureTerminalIntake(float allowance, float assistDegrees)
+        {
+            contactAllowance = allowance;
+            throwAssistDegrees = assistDegrees;
+            koreanTally = true;
+        }
+
+        public bool HasHeldBagInIntake(out bool settled)
+        {
+            settled = false;
+            if (beamSystem == null || beamSystem.Grips == null)
+                return false;
+            var grips = beamSystem.Grips;
+            bool found = false;
+            for (int hand = 0; hand < 2; hand++)
+            {
+                var item = grips.Occupied(hand);
+                if (item == null || !IntersectsMouth(item.Body.position, item.Body.position, item,
+                        item.Body.rotation, contactAllowance))
+                    continue;
+                found = true;
+                settled |= grips.ActivelyHolding(hand) && grips.PlacementError(item) <= settleTolerance;
+            }
+            return found;
+        }
+
         private void OnEnable()
         {
             BindBeams();
@@ -85,12 +114,17 @@ namespace Baggage
                 return;
             beamSystem.Grips.Released -= OnRelease;
             beamSystem.Grips.Released += OnRelease;
+            if (throwAssistDegrees > 0f)
+                beamSystem.Grips.AdjustThrow = AdjustThrow;
         }
 
         private void OnDisable()
         {
-            if (beamSystem != null && beamSystem.Grips != null)
-                beamSystem.Grips.Released -= OnRelease;
+            if (beamSystem == null || beamSystem.Grips == null)
+                return;
+            beamSystem.Grips.Released -= OnRelease;
+            if (beamSystem.Grips.AdjustThrow == AdjustThrow)
+                beamSystem.Grips.AdjustThrow = null;
         }
 
         public bool Stopped(double now) => now < stoppedUntil;
@@ -139,7 +173,7 @@ namespace Baggage
                 return;
 
             if (release.Kind == BeamReleaseKind.Placement &&
-                IntersectsMouth(release.Pose.position, release.Pose.position))
+                IntersectsMouth(release.Pose.position, release.Pose.position, item, release.Pose.rotation, contactAllowance))
             {
                 if (release.PositionError > settleTolerance)
                 {
@@ -180,16 +214,56 @@ namespace Baggage
                 travel.sqrMagnitude > 0.0001f && Vector3.Angle(travel, toward) <= throwIntentHalfAngle;
         }
 
-        private bool IntersectsMouth(Vector3 start, Vector3 end)
+        private Vector3 AdjustThrow(BaggageItem item, Vector3 velocity) =>
+            AssistTrajectory(velocity, mouth.transform.TransformPoint(mouth.center) - item.Body.position,
+                -Physics.gravity.y, throwAssistDegrees);
+
+        public static Vector3 AssistTrajectory(Vector3 velocity, Vector3 targetOffset, float gravity, float assistDegrees)
+        {
+            Vector3 toward = Vector3.ProjectOnPlane(targetOffset, Vector3.up);
+            Vector3 travel = Vector3.ProjectOnPlane(velocity, Vector3.up);
+            float speed = velocity.magnitude;
+            float horizontal = toward.magnitude;
+            if (gravity <= 0f || horizontal < 0.15f || travel.sqrMagnitude < 0.001f ||
+                Vector3.Angle(travel, toward) > 26f || velocity.y < -0.48f * speed)
+                return velocity;
+
+            float energy = speed * speed;
+            float discriminant = energy * energy - gravity *
+                (gravity * horizontal * horizontal + 2f * targetOffset.y * energy);
+            float angle = discriminant >= 0f
+                ? Mathf.Atan((energy - Mathf.Sqrt(discriminant)) / (gravity * horizontal))
+                : 0.65f;
+            Vector3 ideal = toward.normalized * Mathf.Cos(angle) + Vector3.up * Mathf.Sin(angle);
+            return Vector3.RotateTowards(velocity, ideal * speed, assistDegrees * Mathf.Deg2Rad, 0f);
+        }
+
+        private bool IntersectsMouth(Vector3 start, Vector3 end, BaggageItem item = null,
+            Quaternion rotation = default, float allowance = 0f)
         {
             start = mouth.transform.InverseTransformPoint(start) - mouth.center;
             end = mouth.transform.InverseTransformPoint(end) - mouth.center;
             var bounds = new Bounds(Vector3.zero, mouth.size);
+            if (allowance > 0f && item != null && item.InteractionBounds != null)
+            {
+                var collider = item.InteractionBounds;
+                Vector3 center = mouth.transform.InverseTransformVector(rotation * collider.center);
+                start += center;
+                end += center;
+                Vector3 half = collider.size * 0.5f;
+                Vector3 extents = Abs(mouth.transform.InverseTransformVector(rotation * Vector3.right * half.x)) +
+                    Abs(mouth.transform.InverseTransformVector(rotation * Vector3.up * half.y)) +
+                    Abs(mouth.transform.InverseTransformVector(rotation * Vector3.forward * half.z));
+                var cap = Vector3.one * allowance;
+                bounds.extents += Vector3.Min(extents, cap);
+            }
             Vector3 segment = end - start;
             return bounds.Contains(start) || bounds.Contains(end) ||
                 segment.sqrMagnitude > 0.000001f && bounds.IntersectRay(new Ray(start, segment.normalized),
                     out float distance) && distance <= segment.magnitude;
         }
+
+        private static Vector3 Abs(Vector3 v) => new(Mathf.Abs(v.x), Mathf.Abs(v.y), Mathf.Abs(v.z));
 
         private void FixedUpdate() => Tick(Time.unscaledTimeAsDouble, Time.fixedDeltaTime);
 
@@ -251,7 +325,7 @@ namespace Baggage
                 }
 
                 Vector3 position = item.Body.position;
-                if (IntersectsMouth(flight.Previous, position))
+                if (IntersectsMouth(flight.Previous, position, item, item.Body.rotation, contactAllowance))
                 {
                     flights.RemoveAt(index);
                     if (ResolveEntry(item, flight.Eligible, now))
@@ -322,7 +396,7 @@ namespace Baggage
         private void RefreshTally()
         {
             if (tally != null)
-                tally.SetText("LOADED  {0:0}", LoadedCount);
+                tally.SetText(koreanTally ? "적재 {0:0}개" : "LOADED  {0:0}", LoadedCount);
         }
 
         public void ResetLoader()

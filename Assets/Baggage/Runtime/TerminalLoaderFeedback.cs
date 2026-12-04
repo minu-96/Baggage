@@ -9,18 +9,20 @@ namespace Baggage
         [SerializeField] private TMP_Text status;
         [SerializeField] private TMP_Text message;
         [SerializeField] private AudioSource speaker;
+        [SerializeField] private LineRenderer outline;
         private AudioClip placement;
         private AudioClip impact;
         private AudioClip blocked;
         private double clearMessageAt;
         private int previous = -1;
 
-        public void Configure(BeltLoader belt, TMP_Text state, TMP_Text detail, AudioSource audio)
+        public void Configure(BeltLoader belt, TMP_Text state, TMP_Text detail, AudioSource audio, LineRenderer intakeOutline)
         {
             loader = belt;
             status = state;
             message = detail;
             speaker = audio;
+            outline = intakeOutline;
         }
 
         private void Awake()
@@ -45,27 +47,40 @@ namespace Baggage
         private void Update()
         {
             double now = Time.unscaledTimeAsDouble;
-            int state = loader.Stopped(now) ? 3 : !loader.Open(now) ? 0 : loader.Ready(now) ? 2 : 1;
+            bool open = loader.Open(now);
+            bool ready = loader.Ready(now);
+            bool heldInMouth = false;
+            bool settled = false;
+            if (ready)
+                heldInMouth = loader.HasHeldBagInIntake(out settled);
+
+            int state = loader.Stopped(now) ? 3 : !open ? 0 : !ready ? 1 :
+                !heldInMouth ? 2 : !settled ? 4 : 5;
             if (state != previous)
             {
                 previous = state;
                 (string text, Color color) = state switch
                 {
-                    3 => ("STOPPED  /  LIGHTER", new Color(1f, 0.47f, 0.38f)),
-                    2 => ("READY  /  LOAD HERE", new Color(0.53f, 1f, 0.72f)),
-                    1 => ("WAIT  /  BELT BUSY", new Color(1f, 0.76f, 0.37f)),
-                    _ => ("CLOSED", new Color(0.78f, 0.84f, 0.91f))
+                    5 => ("지금 놓으면 적재", new Color(0.51f, 1f, 0.70f)),
+                    4 => ("짐이 멈추면 놓기", new Color(1f, 0.76f, 0.37f)),
+                    3 => ("라이터 감지 · 일시 정지", new Color(1f, 0.47f, 0.38f)),
+                    2 => ("적재 가능 · 상자 안에 놓기", new Color(0.54f, 0.93f, 1f)),
+                    1 => ("대기 · 벨트 작동 중", new Color(1f, 0.76f, 0.37f)),
+                    _ => ("벨트 닫힘", new Color(0.78f, 0.84f, 0.91f))
                 };
                 status.text = text;
                 status.color = color;
+                outline.enabled = open;
+                color.a = state == 5 ? 0.95f : 0.48f;
+                outline.startColor = outline.endColor = color;
             }
-            if ((now >= clearMessageAt || state == 0) && message.text.Length != 0)
+            if ((now >= clearMessageAt || !open) && message.text.Length != 0)
                 message.text = "";
         }
 
         private void Hazard()
         {
-            message.text = "Returned bag goes to the isolation bin.";
+            message.text = "돌아온 짐을 라이터 격리함에 놓으세요.";
             clearMessageAt = Time.unscaledTimeAsDouble + 4.5;
         }
 
@@ -75,11 +90,11 @@ namespace Baggage
                 return;
             (string text, AudioClip clip, float volume) = signal switch
             {
-                LoaderSignal.Placed => ("On belt", placement, 0.48f),
-                LoaderSignal.Thrown => ("Throw on target", impact, 0.86f),
-                LoaderSignal.Unsettled => ("Let the bag settle, then release both.", blocked, 0.46f),
-                LoaderSignal.Missed => ("Throw missed the intake.", null, 0f),
-                _ => ("Wait for READY before releasing.", blocked, 0.46f)
+                LoaderSignal.Placed => ("벨트 진입", placement, 0.48f),
+                LoaderSignal.Thrown => ("투척 성공", impact, 0.86f),
+                LoaderSignal.Unsettled => ("짐을 멈춘 뒤 두 트리거를 함께 놓으세요.", blocked, 0.46f),
+                LoaderSignal.Missed => ("투입 범위를 벗어났습니다.", null, 0f),
+                _ => ("적재 가능 표시를 기다리세요.", blocked, 0.46f)
             };
             message.text = text;
             clearMessageAt = Time.unscaledTimeAsDouble + 1.9;

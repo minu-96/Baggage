@@ -13,12 +13,12 @@ namespace Baggage.Editor
             var equipment = ConfigureWorkshop(room, beams, steel, deck);
             var pile = room.gameObject.AddComponent<PileField>();
             equipment.Route.SetPileField(pile);
-            var zones = AddZones(room, equipment.Rig, beams, steel, amber);
+            var zones = AddZones(room, equipment.Rig, beams, steel, amber, terminal);
             var view = AddFlightBoard(room, equipment.Rig, equipment.Belt, workLight, steel, amber);
             var alarm = Child(equipment.Rig, "Hazard siren", new Vector3(0f, 1.45f, 0f)).gameObject.AddComponent<AudioSource>();
             alarm.playOnAwake = false;
             alarm.spatialBlend = 0.65f;
-            var voice = AssetDatabase.LoadAssetAtPath<AudioClip>(Generated + "/Calibration.aiff");
+            var voice = terminal ? null : AssetDatabase.LoadAssetAtPath<AudioClip>(Generated + "/Calibration.aiff");
             var session = room.gameObject.AddComponent<ShiftSession>();
             var flights = core ? new[] { FirstFlight(), SecondFlight(), ThirdFlight() } : new[] { FirstFlight(), SecondFlight() };
             session.ConfigureStage(flights, beams, right,
@@ -38,27 +38,39 @@ namespace Baggage.Editor
                 FinishTerminal(room, equipment, view, session, workLight);
         }
 
-        private static ShiftZones AddZones(Transform room, Transform beltRig, BeamSystem beams, Material steel, Material amber)
+        private static ShiftZones AddZones(Transform room, Transform beltRig, BeamSystem beams, Material steel, Material amber, bool terminal)
         {
-            var isolation = Child(beltRig, "Lighter isolation bin", new Vector3(0.85f, 0.82f, -0.03f));
-            Box(isolation, "Bin floor", Vector3.zero, new Vector3(0.56f, 0.09f, 0.50f), amber);
-            Box(isolation, "Bin edge", new Vector3(0f, 0.1f, 0.24f), new Vector3(0.56f, 0.22f, 0.055f), steel);
-            foreach (float side in new[] { -0.257f, 0.257f })
-                Box(isolation, "Bin side", new Vector3(side, 0.09f, 0f), new Vector3(0.05f, 0.18f, 0.48f), steel);
+            float width = terminal ? 0.73f : 0.56f;
+            float depth = terminal ? 0.65f : 0.50f;
+            var isolation = Child(beltRig, "Lighter isolation bin", new Vector3(terminal ? 1.04f : 0.85f, 0.82f, -0.03f));
+            Box(isolation, "Bin floor", Vector3.zero, new Vector3(width, 0.09f, depth), amber);
+            Box(isolation, "Bin edge", new Vector3(0f, 0.1f, depth * 0.48f), new Vector3(width, 0.22f, 0.055f), steel);
+            foreach (float side in new[] { -1f, 1f })
+                Box(isolation, "Bin side", new Vector3(side * (width * 0.5f - 0.023f), 0.09f, 0f),
+                    new Vector3(0.05f, 0.18f, depth - 0.02f), steel);
             var isolationLabel = WorldText(isolation, "Isolation label", new Vector3(-0.25f, 0.43f, 0.14f), 0.52f, 0.22f);
             isolationLabel.text = "LIGHTER ONLY";
-            var intake = Zone(isolation, "Isolation volume", new Vector3(0f, 0.23f, 0f), new Vector3(0.52f, 0.42f, 0.46f));
+            var intake = Zone(isolation, "Isolation volume", new Vector3(0f, 0.23f, 0f),
+                new Vector3(width - 0.04f, terminal ? 0.62f : 0.42f, depth - 0.04f));
 
-            var pallet = Child(room, "Storage pallet", new Vector3(-1.02f, 0.12f, -1.12f));
-            Box(pallet, "Pallet top", new Vector3(0f, -0.045f, 0f), new Vector3(1.64f, 0.09f, 1.06f), steel);
-            Box(pallet, "Storage marker", new Vector3(0f, 0.003f, 0.51f), new Vector3(1.64f, 0.009f, 0.055f), amber, false);
-            var storage = Zone(pallet, "Storage volume", new Vector3(0f, 0.46f, 0.04f), new Vector3(1.68f, 0.92f, 1.13f));
+            var palletPosition = terminal ? new Vector3(-0.61f, 0.12f, -1.34f) : new Vector3(-1.02f, 0.12f, -1.12f);
+            float palletWidth = terminal ? 2.52f : 1.64f;
+            float palletDepth = terminal ? 1.56f : 1.06f;
+            float palletHeight = terminal ? 1.25f : 0.92f;
+            var pallet = Child(room, "Storage pallet", palletPosition);
+            Box(pallet, "Pallet top", new Vector3(0f, -0.045f, 0f), new Vector3(palletWidth, 0.09f, palletDepth), steel);
+            Box(pallet, "Storage marker", new Vector3(0f, 0.003f, palletDepth * 0.48f),
+                new Vector3(palletWidth, 0.009f, 0.055f), amber, false);
+            var storage = Zone(pallet, "Storage volume", new Vector3(0f, palletHeight * 0.5f, 0.04f),
+                new Vector3(palletWidth + 0.04f, palletHeight, palletDepth + 0.07f));
             var label = WorldText(pallet, "Storage capacity", new Vector3(0.63f, 0.85f, 0.46f), 0.8f, 0.26f);
             label.transform.localRotation = Quaternion.Euler(0f, 180f, 0f);
             label.text = "STORAGE  0/24";
 
             var zones = room.gameObject.AddComponent<ShiftZones>();
             zones.Configure(beams, intake, storage, pallet, label);
+            if (terminal)
+                zones.ConfigureTerminalStorage(new Vector3(0.62f, 0.55f, 0.51f));
             return zones;
         }
 

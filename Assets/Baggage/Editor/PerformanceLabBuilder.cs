@@ -31,7 +31,16 @@ namespace Baggage.Editor
                 1.64f, 0.43f, steel);
             sign.text = "PERFORMANCE TEST\nLook toward the pile. B returns to R1.";
             var variants = path == TerminalPerformanceScene ? CoreBags(tuning, steel, true) : OptimizeCoreBags();
-            room.AddComponent<PerformanceLab>().Configure(variants, pile, right, sign);
+            var lab = room.AddComponent<PerformanceLab>();
+            lab.Configure(variants, pile, right, sign);
+            if (path == TerminalPerformanceScene)
+            {
+                var floor = room.transform.Find("Floor");
+                floor.localPosition = new Vector3(0.56f, -0.075f, 1.70f);
+                floor.localScale = new Vector3(7.1f, 0.15f, 6.25f);
+                room.transform.Find("Cargo wall").localPosition = new Vector3(0.56f, 1.5f, 4.83f);
+                lab.UseTerminalLayout();
+            }
 
             if (!EditorSceneManager.SaveScene(scene, path))
                 throw new IOException("Could not save the performance scene.");

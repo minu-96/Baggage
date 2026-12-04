@@ -24,6 +24,7 @@ namespace Baggage
         [SerializeField, Min(0f)] private float warmupSeconds = 2.5f;
         [SerializeField, Min(0.1f)] private float captureSeconds = 5f;
         [SerializeField, Min(1f)] private float displayHz = 72f;
+        [SerializeField] private bool terminalLayout;
         private BaggageItem[] bags;
         private BaggageItem probe;
         private int activeCount;
@@ -38,6 +39,8 @@ namespace Baggage
             right = rightHand;
             board = status;
         }
+
+        public void UseTerminalLayout() => terminalLayout = true;
 
         private void Start()
         {
@@ -65,6 +68,7 @@ namespace Baggage
             activeCount = count;
             int cells = Columns * Rows;
             var heights = new float[cells];
+            Vector2 spacing = terminalLayout ? new Vector2(0.59f, 0.55f) : new Vector2(0.42f, 0.36f);
             for (int index = 0; index < bags.Length; index++)
             {
                 var item = bags[index];
@@ -75,8 +79,8 @@ namespace Baggage
 
                 int cell = index % cells;
                 var size = item.GetComponent<BoxCollider>().size;
-                var spot = new Vector3((cell % Columns - (Columns - 1) * 0.5f) * 0.42f + 0.40f,
-                    heights[cell] + size.y * 0.5f, 0.46f + cell / Columns * 0.36f);
+                var spot = new Vector3((cell % Columns - (Columns - 1) * 0.5f) * spacing.x + 0.40f,
+                    heights[cell] + size.y * 0.5f, 0.46f + cell / Columns * spacing.y);
                 heights[cell] += size.y;
                 item.Park(index + 1, 0, new Pose(spot, Quaternion.identity));
                 item.gameObject.SetActive(true);

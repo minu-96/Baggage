@@ -57,11 +57,14 @@ namespace Baggage.Editor
             Directory.CreateDirectory(root);
             var request = new UniversalRenderPipeline.SingleCameraRequest { destination = target };
             var room = Object.FindAnyObjectByType<ShiftSession>().transform;
-            SetSign(room.Find("Departures"), "<b>KE1207   02:35</b>\nBOARDING   3 / 4");
-            SetSign(room.Find("Station instructions"), "<b>UNLOAD</b>\nAim at a bag and squeeze the trigger.");
-            SetSign(room.Find("Pay and performance"), "<b>SHIFT PAY</b>\nTOTAL  30");
+            SetSign(room.Find("Departures"), "<b>KE1207   02:35</b>\n화물 적재   3 / 4");
+            SetSign(room.Find("Station instructions"), "<b>수하물 공급구</b>\n짐에 빔을 조준하고 트리거를 눌러 잡으세요.");
+            SetSign(room.Find("Pay and performance"), "<b>이번 근무</b>\n누적 급여 30");
             var rig = room.Find("Belt Loader");
-            SetSign(rig.Find("Loader status"), "<color=#92FFC0>READY  /  LOAD HERE</color>");
+            SetSign(rig.Find("Loader status"), "<color=#92FFC0>지금 놓으면 적재</color>");
+            var guide = rig.Find("Intake volume/Intake boundary guide").GetComponent<LineRenderer>();
+            guide.enabled = true;
+            guide.startColor = guide.endColor = new Color(0.48f, 1f, 0.76f, 0.62f);
             rig.Find("Aircraft/Cargo shutter").gameObject.SetActive(false);
             room.Find("Chute shutter").gameObject.SetActive(false);
             foreach (string name in new[] { "Chute arrow", "Departures arrow", "Tutorial footsteps", "Belt Loader/Loader alarm sign" })
@@ -69,30 +72,33 @@ namespace Baggage.Editor
 
             var tuning = AssetDatabase.LoadAssetAtPath<BeamTuning>(Generated + "/BeamTuning.asset");
             var variants = CoreBags(tuning, TerminalInk, true);
-            Place(variants[0], new Vector3(-0.31f, 0.115f, 0.76f), 23f);
-            Place(variants[1], new Vector3(0.07f, 0.105f, 0.86f), -49f);
-            Place(variants[8], new Vector3(0.42f, 0.148f, 1.0f), 12f);
-            Place(variants[6], new Vector3(3.12f, 1.055f, 1.00f), -19f);
+            Place(variants[0], new Vector3(-0.35f, 0.202f, 0.76f), 23f);
+            Place(variants[1], new Vector3(0.13f, 0.132f, 0.86f), -49f);
+            Place(variants[8], new Vector3(0.63f, 0.222f, 1.0f), 12f);
+            Place(variants[6], new Vector3(3.12f, 1.14f, 1.00f), -19f);
+            bool allowAsync = ShaderUtil.allowAsyncCompilation;
+            ShaderUtil.allowAsyncCompilation = false;
             try
             {
                 camera.fieldOfView = 65;
                 Capture("terminal-unload", new Vector3(0.58f, 1.74f, -1.13f), new Vector3(-0.11f, 1.37f, 1.75f));
                 Capture("terminal-load", new Vector3(2.69f, 1.66f, -0.82f), new Vector3(3.15f, 1.29f, 1.85f));
                 Detail(room, "Preview workbench", new Vector3(20f, 0.48f, 0.62f),
-                    new Vector3(3.0f, 0.08f, 1.7f), TerminalInk);
+                    new Vector3(4.35f, 0.08f, 2.33f), TerminalInk);
                 for (int i = 0; i < variants.Length; i++)
                 {
                     var bag = variants[i];
                     float height = bag.GetComponent<BoxCollider>().size.y * 0.5f;
-                    Place(bag, new Vector3(18.94f + i % 6 * 0.425f, 0.52f + height, 0.20f + i / 6 * 0.50f),
+                    Place(bag, new Vector3(18.51f + i % 6 * 0.60f, 0.52f + height, 0.20f + i / 6 * 0.65f),
                         200f + (i % 3) * 12f);
                 }
                 camera.backgroundColor = new Color(0.12f, 0.18f, 0.24f);
                 camera.fieldOfView = 50;
-                Capture("terminal-luggage", new Vector3(20.0f, 2.07f, -0.93f), new Vector3(20f, 0.59f, 0.45f));
+                Capture("terminal-luggage", new Vector3(20.0f, 2.65f, -1.31f), new Vector3(20f, 0.59f, 0.45f));
             }
             finally
             {
+                ShaderUtil.allowAsyncCompilation = allowAsync;
                 RenderTexture.active = null;
                 Object.DestroyImmediate(target);
                 Object.DestroyImmediate(image);

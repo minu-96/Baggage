@@ -81,11 +81,26 @@ namespace Baggage
         private float spacing;
         private bool waitingForBothTriggers;
 
+        private readonly float throwThreshold;
+        private readonly float throwGain;
+        private readonly float throwSpeedLimit;
+
         public event Action<int> Warn;
         public event Action<BeamRelease> Released;
         public Func<BeamRelease, bool> RetainRelease { get; set; }
 
-        public BeamGrips(BeamTuning tuning) => this.tuning = tuning;
+        public Func<BaggageItem, Vector3, Vector3> AdjustThrow { get; set; }
+
+        public BeamGrips(BeamTuning tuning, float threshold = -1f, float gain = 1f, float maximum = -1f)
+        {
+            this.tuning = tuning;
+            throwThreshold = threshold >= 0f ? threshold : tuning.ThrowThreshold;
+            throwGain = gain;
+            throwSpeedLimit = maximum >= 0f ? maximum : tuning.ThrowSpeedLimit;
+        }
+
+        public float PlacementError(BaggageItem item) =>
+            heavy != null && item == heavy ? Vector3.Distance(heavy.Body.position, heavyTarget.position) : 0f;
 
         public BaggageItem Occupied(int hand) => heavy != null ? heavy : light[hand].Item;
         public bool ActivelyHolding(int hand) =>
@@ -194,9 +209,11 @@ namespace Baggage
             BaggageItem item = light[index].Item;
             Vector3 velocity = lostTracking ? Vector3.zero : hands[index].Velocity;
             var kind = lostTracking ? BeamReleaseKind.Drop : BeamReleaseKind.Placement;
-            if (!lostTracking && velocity.sqrMagnitude >= tuning.ThrowThreshold * tuning.ThrowThreshold)
+            if (!lostTracking && velocity.sqrMagnitude >= throwThreshold * throwThreshold)
             {
-                velocity = Vector3.ClampMagnitude(velocity, tuning.ThrowSpeedLimit);
+                velocity = Vector3.ClampMagnitude(velocity * throwGain, throwSpeedLimit);
+                if (AdjustThrow != null)
+                    velocity = AdjustThrow(item, velocity);
                 kind = BeamReleaseKind.Throw;
             }
             else

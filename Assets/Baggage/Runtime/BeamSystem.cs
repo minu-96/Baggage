@@ -12,7 +12,12 @@ namespace Baggage
         [SerializeField] private Color heldColor = new(0.32f, 0.95f, 0.53f);
         [SerializeField] private Color warningColor = new(1f, 0.48f, 0.16f);
         [SerializeField] private bool targetingFeedback;
-        [SerializeField, Range(0f, 0.05f)] private float assistRadius = 0.022f;
+        [SerializeField, Range(0f, 0.05f)] private float assistRadius = 0.035f;
+        [SerializeField, Min(0.01f)] private float terminalSampleSeconds = 0.055f;
+        [SerializeField, Min(0.01f)] private float terminalThrowThreshold = 0.90f;
+        [SerializeField, Min(0.01f)] private float terminalThrowGain = 2.15f;
+        [SerializeField, Min(0.01f)] private float terminalDefaultArmLength = 0.76f;
+        [SerializeField, Min(0.01f)] private float terminalThrowLimit = 9f;
         private readonly double[] warningUntil = new double[2];
         private readonly double[] nextPulse = new double[2];
         private BeamGrips grips;
@@ -21,6 +26,7 @@ namespace Baggage
 
         public event System.Action Calibrated;
 
+        private float DefaultArmLength => targetingFeedback ? terminalDefaultArmLength : tuning.DefaultArmLength;
         public float Range => armLength * tuning.RangeMultiplier;
         public BeamGrips Grips => grips;
 
@@ -32,13 +38,13 @@ namespace Baggage
             right = rightHand;
         }
 
-        public void ConfigureTargeting() => targetingFeedback = true;
+        public void ConfigureTerminalHandling() => targetingFeedback = true;
 
         private void Awake()
         {
-            grips = new BeamGrips(tuning);
+            grips = targetingFeedback ? new BeamGrips(tuning, terminalThrowThreshold, terminalThrowGain, terminalThrowLimit) : new BeamGrips(tuning);
             grips.Warn += Warn;
-            armLength = tuning.DefaultArmLength;
+            armLength = DefaultArmLength;
         }
 
         private void LateUpdate()
@@ -85,7 +91,7 @@ namespace Baggage
             if (tracked)
                 item = ResolveTarget(aim.position, direction, Range, targetingFeedback ? assistRadius : 0f, out end);
             return new BeamSample(aim, item, end, tracked, hand.Held, hand.Pressed, hand.Released,
-                hand.Velocity(tuning.ThrowSampleSeconds));
+                hand.Velocity(targetingFeedback ? terminalSampleSeconds : tuning.ThrowSampleSeconds, targetingFeedback));
         }
 
         public static BaggageItem ResolveTarget(Vector3 origin, Vector3 direction, float range, float radius, out Vector3 end)
@@ -160,7 +166,7 @@ namespace Baggage
             left.ClearVelocity();
             right.ClearVelocity();
             if (resetCalibration)
-                armLength = tuning.DefaultArmLength;
+                armLength = DefaultArmLength;
             calibrationHeld = false;
             for (int index = 0; index < 2; index++)
             {

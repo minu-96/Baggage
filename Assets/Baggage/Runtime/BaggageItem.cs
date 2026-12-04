@@ -31,6 +31,7 @@ namespace Baggage
         public BaggageProcessing Processing { get; private set; }
         public BaggageMotion Motion { get; private set; }
         public Rigidbody Body => body != null ? body : body = GetComponent<Rigidbody>();
+        internal BoxCollider InteractionBounds => bounds;
         public float FollowTau => weight == BaggageWeight.Heavy ? tuning.HeavyTau : tuning.LightTau;
 
         public void Configure(BaggageWeight grade, BeamTuning settings)

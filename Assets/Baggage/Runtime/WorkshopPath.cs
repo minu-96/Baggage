@@ -41,7 +41,11 @@ namespace Baggage
             comfort = new InputAction("Change Vignette", InputActionType.Button, "<XRController>{LeftHand}/thumbstickClicked");
         }
 
-        public void EnableAnalogMovement() => analogMove = true;
+        public void ConfigureTerminalMovement(float routeHalfWidth)
+        {
+            analogMove = true;
+            halfWidth = routeHalfWidth;
+        }
 
         public void SetPileField(PileField field) => pile = field;
 

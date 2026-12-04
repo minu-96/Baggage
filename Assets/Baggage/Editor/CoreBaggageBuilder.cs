@@ -51,8 +51,18 @@ namespace Baggage.Editor
                 new("Cargo Hardcase", ShellShape.HardCase, new(0.38f, 0.27f, 0.34f), new(0.24f, 0.46f, 0.61f))
             };
 
-            return light.Select(design => CoreBag(folder, design, BaggageWeight.Light, tuning, trim, terminal))
-                .Concat(heavy.Select(design => CoreBag(folder, design, BaggageWeight.Heavy, tuning, trim, terminal))).ToArray();
+            return light.Select(design => CoreBag(folder, ForTerminal(design, terminal), BaggageWeight.Light, tuning, trim, terminal))
+                .Concat(heavy.Select(design => CoreBag(folder, ForTerminal(design, terminal), BaggageWeight.Heavy, tuning, trim, terminal))).ToArray();
+        }
+
+        private static BagDesign ForTerminal(BagDesign design, bool terminal)
+        {
+            if (!terminal)
+                return design;
+            Vector3 size = design.Size * 1.50f;
+            if (design.Shape == ShellShape.Roller)
+                size.y *= 1.20f;
+            return new BagDesign(design.Name, design.Shape, size, design.Color);
         }
 
         private static BaggageItem CoreBag(string folder, BagDesign design, BaggageWeight weight, BeamTuning tuning, Material trim, bool terminal)

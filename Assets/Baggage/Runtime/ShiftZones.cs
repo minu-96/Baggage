@@ -17,6 +17,7 @@ namespace Baggage
         [SerializeField, Min(1)] private int rowsPerLayer = 3;
         [SerializeField] private Vector3 cellSize = new(0.40f, 0.30f, 0.35f);
         [SerializeField, Min(0)] private float positionTolerance = 0.07f;
+        [SerializeField] private bool koreanStorage;
         private readonly Dictionary<BaggageItem, int> stored = new();
         private double isolationOpensAt = double.PositiveInfinity;
         private double isolationClosesAt = double.PositiveInfinity;
@@ -32,6 +33,12 @@ namespace Baggage
             storageMouth = storage;
             storageOrigin = origin;
             storageLabel = label;
+        }
+
+        public void ConfigureTerminalStorage(Vector3 storageCellSize)
+        {
+            cellSize = storageCellSize;
+            koreanStorage = true;
         }
 
         private void Start()
@@ -132,7 +139,7 @@ namespace Baggage
         private void RefreshLabel()
         {
             if (storageLabel != null)
-                storageLabel.SetText("STORAGE  {0:0}/{1:0}", (float)StoredCount, (float)capacity);
+                storageLabel.SetText(koreanStorage ? "보관 {0:0}/{1:0}" : "STORAGE  {0:0}/{1:0}", (float)StoredCount, (float)capacity);
         }
     }
 }
